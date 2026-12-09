@@ -2,7 +2,8 @@ import { getStorage } from 'firebase-admin/storage'
 import { onCall, HttpsError } from 'firebase-functions/https'
 import type { EventCopyRequest, EventCopyResponse } from '@shokujii/common/apis/eventCopy.js'
 import type { PartnerShop } from '@shokujii/common/schemas/PartnerShop.js'
-import { formatCopyEventDateSuffix, isInShopTime } from '@shokujii/common/utils/datetime.js'
+import { formatCopyEventDateSuffix } from '@shokujii/common/utils/datetime.js'
+import { isPickupWindowInShopTime } from '@shokujii/common/utils/eventPickup.js'
 import { buildMinimumParticipantsForEventCopy } from '@shokujii/common/utils/minimumParticipants.js'
 import { getEventCoverStoragePath } from '@shokujii/common/utils/storagePaths.js'
 import { getConfigGlobal } from './stores/config.js'
@@ -40,6 +41,16 @@ export const normalizeEnterpriseEventPaymentForCopy = (
   return { event_payment: eventPayment, community_bill_settings: communityBillSettings }
 }
 
+/**
+ * コピー先の開始時刻で、受取枠（開始 30 分前〜開始時刻）が店舗の営業時間に重なるかを確かめる。
+ * 編集画面・予約申請と同じ判定（#1534）。画面（CopyEventDialog）も同じ isPickupWindowInShopTime を使う（#2546）。
+ */
+export const assertEventCopyStartInShopTime = (startTime: number, shop: PartnerShop): void => {
+  if (!isPickupWindowInShopTime(startTime, shop)) {
+    throw new HttpsError('invalid-argument', 'Event time is not in shop time')
+  }
+}
+
 const copyEventImage = async (srcEvent: ShokujiiEvent, newEventId: string) => {
   const srcPath = getEventCoverStoragePath(srcEvent.community_id, srcEvent.id)
   const destPath = getEventCoverStoragePath(srcEvent.community_id, newEventId)
@@ -58,9 +69,7 @@ export const copyEventCore = async (
   shop: PartnerShop,
   startTime: number,
 ): Promise<{ newEventId: string }> => {
-  if (!isInShopTime(startTime, shop)) {
-    throw new HttpsError('invalid-argument', 'Event time is not in shop time')
-  }
+  assertEventCopyStartInShopTime(startTime, shop)
   const now = Date.now()
   const normalizedPayment = normalizeEnterpriseEventPaymentForCopy(
     srcEvent.enterprise_id,

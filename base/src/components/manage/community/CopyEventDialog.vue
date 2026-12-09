@@ -10,9 +10,9 @@ import {
   getEventDateTimeRangeDurationMs,
   getStartOfDay,
   getWeekNumberInMonthFromMillis,
-  isInShopTime,
   parseDatetimeStrings,
 } from '@shokujii/common/utils/datetime.js'
+import { isPickupWindowInShopTime } from '@shokujii/common/utils/eventPickup.js'
 import { getReservationLeadTimeMinMillis } from '@shokujii/common/utils/reservationLeadTime.js'
 import { eventCopy } from '@shokujii/base/apis/eventCopy.js'
 import { eventCopyRepeat } from '@shokujii/base/apis/eventCopyRepeat.js'
@@ -179,7 +179,7 @@ watch([selectedEvent, selectedShop], ([event, shop]) => {
 
   for (let i = 0; i < MAX_SEARCH_DAYS; i++) {
     const candidateTime = getStartOfDay(searchStart + i * oneDay) + offset
-    if (isInShopTime(candidateTime, shop)) {
+    if (isPickupWindowInShopTime(candidateTime, shop)) {
       targetDateTime.value = candidateTime
       repeatStartDateTime.value = candidateTime
       return
@@ -208,7 +208,7 @@ const allowedDates = (date: unknown) => {
   if (shop === null) {
     return true
   }
-  return isInShopTime(targetTime, shop)
+  return isPickupWindowInShopTime(targetTime, shop)
 }
 
 const clampedRepeatCount = computed(() => {
@@ -230,7 +230,7 @@ const previewStartTimes = computed(() => {
     repeatInterval: repeatInterval.value,
     repeatUnit: repeatUnit.value,
     monthlyPattern: monthlyPattern.value,
-    isShopOpen: (ms) => isInShopTime(ms, shop),
+    isShopOpen: (ms) => isPickupWindowInShopTime(ms, shop),
   })
   return startTimes
 })
