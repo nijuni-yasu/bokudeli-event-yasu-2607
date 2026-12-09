@@ -300,6 +300,37 @@ PR verify（`pr-verify.yml`）と同じ verify:functions-deploy / build / lint /
 
 上記は Hook でも機械的にブロックされる（検査正本: `.agents/hooks/protect-git-release-check.sh`、Claude: `.claude/hooks/`、Cursor: `.cursor/hooks/`）。
 
+## 無人実行（AI-Go）
+
+人が Issue に `ai-go` ラベルを付けると、クラウドのスケジュールタスクがこのリポジトリの Issue を作業し、PR を出す。手順の正本は nijuni-hq の [90_ops/automation/ai-go-runner.md](https://github.com/nijuniinc/nijuni-hq/blob/main/90_ops/automation/ai-go-runner.md)。この節には、このリポジトリに固有の決まりだけを書く。
+
+- `ai-go` を付けるのは人だけ。AI は自分で付けない（対話のセッションでも同じ）。
+- 無人実行のブランチは `claude/ai-go-` で始め、`origin/development` から切る。PR の向き先は `development`。上の「作業ブランチの命名」の例外とする。`development` / `main` / `production` には push しない（フックでも止まる）。マージは人がする（Squash しない）。
+- 上の「pstack（会話単位）」の標準フローのうち、worktree（`worktree_manager.py`）、sandbox の予約とデプロイ、Codex レビューの待ち合わせ、`.agents/state/` の台帳は、無人実行には当てはまらない。clone した作業フォルダで作業し、PR を出すところまでで止める。
+- コミットメッセージは「Git ルール」の形式（タグの接頭辞と `#イシュー番号`）に従う。
+- コードを変えたら、PR を出す前に [`/shokujii-code-review`](.agents/skills/shokujii-code-review/SKILL.md) でセルフレビューする。
+- `.env*`・`.secret`・`.firebaserc` は渡さない。Firebase・Stripe・SendGrid などの外部サービスと、GCP の本番・開発・sandbox の環境には接続しない。
+- Project（`shokujii-all-task`）の列は、Actions（`.github/workflows/ai-go-project-sync.yml`）がラベルに合わせて動かす。クラウドからは Project を読めないので、対話のセッションが In Progress にしている Issue には、人が `ai-go` を付けない。
+
+### 完了の定義
+
+PR を出す前に、`npm ci` の後、[`/lint-and-format`](.agents/skills/lint-and-format/SKILL.md) の手順（PR verify と同じ検査）がすべて通っていること。
+
+- Firestore Rules のテスト（`test_firestore_rules.yml`。エミュレータを使う）は CI に任せる。PR を出したら CI の結果を待ち、落ちていれば直して同じ PR に積む。
+- 通らないまま出すときは、PR 本文と Issue に理由を書く。
+
+### マージで起きること
+
+- `development` へのマージで、変更した場所に応じて **development 環境へのデプロイが自動で走る**（`deploy_pipeline.yml`：functions・common・base・user・partner・enterprise・support・`firebase.json`。`deploy_firestore.yml`：`firestore.rules`・`firestore.indexes.json`。`deploy_storage.yml`：`storage.rules`。`deploy_terms.yml`：terms）。
+- 本番は `production` への反映（人のリリース作業）で動く。無人実行は関わらない。
+- 無人実行は、デプロイに効く変更（Functions の追加・削除、Rules、index、スキーマの変更）を、PR 本文の「人が確認すべき点」に書く。
+
+### 落とし穴
+
+無人実行の PR を差し戻したら、その理由をここに 1 行で書き足す（無人実行が次の回で書き足す。人が書いてもよい）。形式：`- YYYY-MM-DD（PR #番号）: 何がまずかったか → 次からどうするか`
+
+- （まだない）
+
 ## コードレビュー
 
 PR・コードレビューのコメントは必ず日本語で行う。

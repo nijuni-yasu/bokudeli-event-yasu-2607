@@ -1,0 +1,54 @@
+# ai-go / ai-doing / ai-review ラベルに合わせて、Project #20 の Status 列を動かす。
+# 手順書: nijuniinc/nijuni-hq の 90_ops/automation/ai-go-runner.md（スクリプトの正本も nijuni-hq）
+name: ai-go の列を同期
+
+on:
+  issues:
+    types: [labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-go-project-sync-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    # 列が変わらない付け外しでは動かさない（Actions の無料時間を使わないため）
+    # - ai-doing を付けた直後に ai-go を外したとき（In progress のまま）
+    # - ai-review を付けた直後に ai-doing を外したとき（In review のまま）
+    # - ai-review を外したとき（列は人が決める）
+    if: >-
+      (github.event.label.name == 'ai-go' || github.event.label.name == 'ai-doing' || github.event.label.name == 'ai-review')
+      && !(github.event.action == 'unlabeled' && github.event.label.name == 'ai-go' && contains(github.event.issue.labels.*.name, 'ai-doing'))
+      && !(github.event.action == 'unlabeled' && github.event.label.name == 'ai-doing' && contains(github.event.issue.labels.*.name, 'ai-review'))
+      && !(github.event.action == 'unlabeled' && github.event.label.name == 'ai-review')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: トークンの有無を確かめる
+        id: token
+        env:
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+        run: |
+          if [ -z "$PROJECT_TOKEN" ]; then
+            echo "::warning::Secrets に PROJECT_TOKEN がないため、列を動かしません（nijuni-hq の 90_ops/automation/ai-go-runner.md の「人がやること」を参照）。"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 列を動かす
+        if: steps.token.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          PROJECT_OWNER: nijuniinc
+          PROJECT_NUMBER: '20'
+          BACKLOG_STATUS: Todo
+          ISSUE_NODE_ID: ${{ github.event.issue.node_id }}
+          LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+        run: bash .github/scripts/sync-project-status.sh
