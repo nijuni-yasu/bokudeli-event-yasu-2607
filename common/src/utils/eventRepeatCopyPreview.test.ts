@@ -7,6 +7,8 @@ import {
   getNthWeekdayOfMonthDateTime,
   getWeekNumberInMonthFromMillis,
 } from './datetime.js'
+import { isPickupWindowInShopTime } from './eventPickup.js'
+import { PartnerShop } from '../schemas/PartnerShop.js'
 
 function jst(y: number, m: number, d: number, h: number, min: number): number {
   return DateTime.fromObject(
@@ -183,5 +185,49 @@ describe('computeEventRepeatCopyPreviewStartTimes', () => {
     expect(DateTime.fromMillis(r.startTimes[0]!, { zone: DEFAULT_TIME_ZONE }).month).toBe(3)
     expect(DateTime.fromMillis(r.startTimes[1]!, { zone: DEFAULT_TIME_ZONE }).month).toBeGreaterThan(3)
     expect(r.stoppedBecause).toBe('repeatCount')
+  })
+})
+
+describe('computeEventRepeatCopyPreviewStartTimes と受取枠の判定（#2546）', () => {
+  const hm = (hour: number, minute = 0): number => (hour * 60 + minute) * 60 * 1000
+  /** 月曜だけ 11:00〜14:00 に営業する店舗 */
+  const mondayLunchShop = (() => {
+    const shop = new PartnerShop('partner1', 'shop1', {})
+    // コンストラクタは shop_time を DB 形式の文字列で parse するため、App 形式（ミリ秒）は生成後に代入する
+    shop.shop_time = Array.from({ length: 7 }, (_, i) => ({
+      is_open: i === 1,
+      time_start: hm(11),
+      time_end: hm(14),
+      time_start2: null,
+      time_end2: null,
+    }))
+    return shop
+  })()
+
+  it('営業終了の直後（30 分以内）に始まるイベントも、毎週のプレビューに入る', () => {
+    const r = computeEventRepeatCopyPreviewStartTimes({
+      startMs: jst(2026, 6, 1, 14, 15),
+      repeatCount: 3,
+      repeatInterval: 1,
+      repeatUnit: 'week',
+      monthlyPattern: 'date',
+      isShopOpen: (ms) => isPickupWindowInShopTime(ms, mondayLunchShop),
+      zone: DEFAULT_TIME_ZONE,
+    })
+    expect(r.startTimes.map(ymdh)).toEqual(['2026-06-01 14:15', '2026-06-08 14:15', '2026-06-15 14:15'])
+    expect(r.stoppedBecause).toBe('repeatCount')
+  })
+
+  it('毎日のプレビューでは、定休日を飛ばして営業日だけを採用する', () => {
+    const r = computeEventRepeatCopyPreviewStartTimes({
+      startMs: jst(2026, 6, 1, 14, 30),
+      repeatCount: 2,
+      repeatInterval: 1,
+      repeatUnit: 'day',
+      monthlyPattern: 'date',
+      isShopOpen: (ms) => isPickupWindowInShopTime(ms, mondayLunchShop),
+      zone: DEFAULT_TIME_ZONE,
+    })
+    expect(r.startTimes.map(ymdh)).toEqual(['2026-06-01 14:30', '2026-06-08 14:30'])
   })
 })

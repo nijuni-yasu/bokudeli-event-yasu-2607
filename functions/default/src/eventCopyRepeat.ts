@@ -1,7 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/https'
 import type { EventCopyRepeatRequest, EventCopyRepeatResponse } from '@shokujii/common/apis/eventCopyRepeat.js'
-import { isInShopTime } from '@shokujii/common/utils/datetime.js'
-import { copyEventCore } from './eventCopy.js'
+import { assertEventCopyStartInShopTime, copyEventCore } from './eventCopy.js'
 import { getConfigGlobal } from './stores/config.js'
 import { getCommunity } from './stores/community.js'
 import { getEvent } from './stores/event.js'
@@ -84,9 +83,7 @@ export const eventCopyRepeat = onCall<EventCopyRepeatRequest, Promise<EventCopyR
 
     const settled = await Promise.allSettled(
       startTimes.map(async (startTime) => {
-        if (!isInShopTime(startTime, shop)) {
-          throw new HttpsError('invalid-argument', 'Event time is not in shop time')
-        }
+        assertEventCopyStartInShopTime(startTime, shop)
         return copyEventCore(uid, srcEvent, shop, startTime)
       }),
     )
