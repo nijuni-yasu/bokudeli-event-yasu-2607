@@ -42,6 +42,8 @@ const UserDbSchema = z.object({
   user_type: z.enum(USER_TYPE_VALUES).optional(),
   enterprise_id: NonEmptyStringSchema.optional(),
   user_tags: z.array(z.string()).optional(),
+  // 名前が新規登録時に割り当てた仮のもののままなら true（#2584）
+  is_temporary_profile: z.boolean().optional(),
 })
 
 const UserAppSchema = z.object({
@@ -72,6 +74,8 @@ const UserAppSchema = z.object({
     .optional()
     .transform((v) => v ?? undefined),
   user_tags: z.array(z.string()).default([]),
+  // 項目が無い既存ユーザーは「仮でない」と読む
+  is_temporary_profile: z.boolean().default(false),
 })
 
 const convertToDb = (user: User) => {
@@ -109,6 +113,8 @@ export class User {
   user_type?: (typeof USER_TYPE_VALUES)[number]
   enterprise_id?: string
   user_tags!: string[]
+  /** 名前が仮のもののままか。ランダムボタンを出す条件に使う */
+  is_temporary_profile!: boolean
 
   constructor(id: string, src: Partial<User>) {
     Object.assign(this, UserAppSchema.parse(src))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildThumbnailsLinks, resolveUserAvatarThumbnailSize } from './buildThumbnailsLinks.js'
+import { buildThumbnailsLinks, getUserImageUrl, resolveUserAvatarThumbnailSize } from './buildThumbnailsLinks.js'
 
 const FIREBASE_STORAGE_BASE_URL = 'https://firebasestorage.googleapis.com/v0/'
 
@@ -31,6 +31,58 @@ describe('buildThumbnailsLinks', () => {
   it('Facebook graph URL は null を返す', () => {
     const url = new URL('https://graph.facebook.com/123/picture')
     expect(buildThumbnailsLinks('uid1', url, FIREBASE_STORAGE_BASE_URL)).toBeNull()
+  })
+
+  it('preset: はアプリ内のパスを返し、medium と small は 128px の画像を使う', () => {
+    expect(buildThumbnailsLinks('uid1', new URL('preset:hot_dog'), FIREBASE_STORAGE_BASE_URL)).toEqual({
+      large: '/avatar-presets/hot_dog.png',
+      medium: '/avatar-presets/hot_dog_128.png',
+      small: '/avatar-presets/hot_dog_128.png',
+    })
+  })
+
+  it('preset: に origin を渡すと絶対 URL を返す', () => {
+    const result = buildThumbnailsLinks(
+      'uid1',
+      new URL('preset:sushi'),
+      FIREBASE_STORAGE_BASE_URL,
+      undefined,
+      'https://example.com',
+    )
+    expect(result?.large).toBe('https://example.com/avatar-presets/sushi.png')
+  })
+
+  it('一覧に無い preset: は null を返す', () => {
+    expect(buildThumbnailsLinks('uid1', new URL('preset:unknown'), FIREBASE_STORAGE_BASE_URL)).toBeNull()
+  })
+})
+
+describe('getUserImageUrl', () => {
+  const origin = 'https://example.com'
+
+  it('preset: を絶対 URL に直す', () => {
+    expect(getUserImageUrl('uid1', 'preset:sushi', 'large', FIREBASE_STORAGE_BASE_URL, origin)).toBe(
+      'https://example.com/avatar-presets/sushi.png',
+    )
+  })
+
+  it('一覧に無い preset: は画像なしとして空文字を返す', () => {
+    expect(getUserImageUrl('uid1', 'preset:unknown', 'large', FIREBASE_STORAGE_BASE_URL, origin)).toBe('')
+  })
+
+  it('origin を渡しても gs:// と SNS の URL の結果は変わらない', () => {
+    for (const url of [
+      'gs://test-project.appspot.com/users/uid1/avatar',
+      'https://lh3.googleusercontent.com/a/ACg8ocExample=s96-c',
+      'https://graph.facebook.com/123/picture',
+    ]) {
+      expect(getUserImageUrl('uid1', url, 'large', FIREBASE_STORAGE_BASE_URL, origin)).toBe(
+        getUserImageUrl('uid1', url, 'large', FIREBASE_STORAGE_BASE_URL),
+      )
+    }
+    expect(
+      getUserImageUrl('uid1', 'https://graph.facebook.com/123/picture', 'large', FIREBASE_STORAGE_BASE_URL, origin),
+    ).toBe('https://graph.facebook.com/123/picture')
   })
 })
 

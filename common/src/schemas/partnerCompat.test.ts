@@ -62,10 +62,12 @@ describe('partner base形 parse 互換（PA-11e / C-5）', () => {
     const pf = new User('user-pf', pfUserFields)
     expect(pf.user_name).toBe('PF User')
     expect(pf.enterprise_id).toBeUndefined()
+    expect(pf.is_temporary_profile).toBe(false)
 
     const ent = new User('user-ent', enterpriseUserFields)
     expect(ent.user_type).toBe('enterprise')
     expect(ent.enterprise_id).toBe('ent-a')
+    expect(ent.is_temporary_profile).toBe(false)
     expect(ent.isValidForDatabase()).toBe(true)
   })
 
