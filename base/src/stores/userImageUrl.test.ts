@@ -69,6 +69,23 @@ describe('updateUserImageUrl', () => {
     })
   })
 
+  it('仮の名前と画像のユーザーが画像を上げたら、「仮のまま」の印を外す（#2588）', async () => {
+    const latest = new User('u1', {
+      user_name: 'ハンバーガー部長',
+      user_image_url: 'preset:hamburger',
+      is_temporary_profile: true,
+    })
+    transactionGetMock.mockResolvedValue({ data: () => latest })
+
+    await updateUserImageUrl('u1', 'gs://bucket/users/u1/avatar')
+
+    expect(transactionSetMock.mock.calls[0][1]).toMatchObject({
+      user_name: 'ハンバーガー部長',
+      user_image_url: 'gs://bucket/users/u1/avatar',
+      is_temporary_profile: false,
+    })
+  })
+
   it('ユーザーが存在しないときは書き込まずに失敗する', async () => {
     transactionGetMock.mockResolvedValue({ data: () => undefined })
 
