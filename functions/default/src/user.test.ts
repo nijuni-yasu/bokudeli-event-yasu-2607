@@ -79,11 +79,16 @@ vi.mock('./stores/user.js', () => ({
     user_email: string
     user_name: string
     user_image_url: string
-    constructor(id: string, src: { user_email?: string; user_name?: string; user_image_url?: string }) {
+    is_temporary_profile: boolean
+    constructor(
+      id: string,
+      src: { user_email?: string; user_name?: string; user_image_url?: string; is_temporary_profile?: boolean },
+    ) {
       this.id = id
       this.user_email = src.user_email ?? ''
       this.user_name = src.user_name ?? ''
       this.user_image_url = src.user_image_url ?? ''
+      this.is_temporary_profile = src.is_temporary_profile ?? false
     }
   },
 }))
@@ -288,6 +293,25 @@ describe('confirmEmailRegistration', () => {
     expect(saveUserMock).toHaveBeenCalledOnce()
     expect(deletePassCodeMock).toHaveBeenCalledWith('pc-1')
     expect(createCustomTokenMock).toHaveBeenCalledWith('uid-new')
+  })
+
+  it('新規登録したユーザーに仮の名前と画像を入れて保存する', async () => {
+    getValidPassCodeFromEmailMock.mockResolvedValue({
+      id: 'pc-1',
+      pass_code: '123456',
+      user_id: null,
+    })
+
+    await callConfirmEmailRegistration('new@example.com', '123456')
+
+    expect(saveUserMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user_email: 'new@example.com',
+        user_name: expect.stringMatching(/.+/),
+        user_image_url: expect.stringMatching(/^preset:[a-z_]+$/),
+        is_temporary_profile: true,
+      }),
+    )
   })
 
   it('saveUser 失敗時は pass code を削除せず Auth を rollback する', async () => {
@@ -537,5 +561,102 @@ describe('updateProfileFromProviders', () => {
       user: { user_sns_twitter: 'oauth_handle' },
     })
     expect(saveUserMock).toHaveBeenCalledOnce()
+  })
+
+  describe('仮の名前と画像', () => {
+    beforeEach(() => {
+      getUserMock.mockResolvedValue(null)
+      getUserIdFromEmailMock.mockResolvedValue(undefined)
+      isGoogleProfileImageUrlMock.mockReturnValue(false)
+    })
+
+    it('新規で SNS の名前と画像がそろっていれば入れない', async () => {
+      getAuthUserMock.mockResolvedValue({
+        providerData: [{ email: 'new@example.com', displayName: 'New User', photoURL: 'https://example.com/a.png' }],
+      })
+
+      const result = await callUpdateProfileFromProviders('uid-new')
+
+      expect(result).toMatchObject({
+        user: { user_name: 'New User', user_image_url: 'https://example.com/a.png', is_temporary_profile: false },
+      })
+    })
+
+    it('新規で SNS の名前も画像も無ければ、両方入れて印を付ける', async () => {
+      getAuthUserMock.mockResolvedValue({
+        providerData: [{ email: 'new@example.com', displayName: null, photoURL: null }],
+      })
+
+      const result = await callUpdateProfileFromProviders('uid-new')
+
+      expect(result).toMatchObject({
+        user: {
+          user_name: expect.stringMatching(/.+/),
+          user_image_url: expect.stringMatching(/^preset:/),
+          is_temporary_profile: true,
+        },
+      })
+    })
+
+    it('新規で Google の画像がプレースホルダーなら、画像だけ入れて印は付けない', async () => {
+      getAuthUserMock.mockResolvedValue({
+        providerData: [{ email: 'new@example.com', displayName: 'New User', photoURL: GOOGLE_PHOTO_URL }],
+      })
+      isGoogleProfileImageUrlMock.mockReturnValue(true)
+      fetchGoogleProfileImageMock.mockResolvedValue({ status: 'placeholder' })
+
+      const result = await callUpdateProfileFromProviders('uid-new')
+
+      expect(result).toMatchObject({
+        user: {
+          user_name: 'New User',
+          user_image_url: expect.stringMatching(/^preset:/),
+          is_temporary_profile: false,
+        },
+      })
+    })
+
+    it('既存なら名前と画像が空でも入れない', async () => {
+      getAuthUserMock.mockResolvedValue({
+        providerData: [{ email: 'existing@example.com', displayName: '', photoURL: '' }],
+      })
+      getUserMock.mockResolvedValue({
+        id: 'uid-existing',
+        user_email: 'existing@example.com',
+        user_name: '',
+        user_image_url: '',
+        is_temporary_profile: false,
+      })
+
+      const result = await callUpdateProfileFromProviders('uid-existing')
+
+      expect(result).toMatchObject({ user: { user_name: '', user_image_url: '', is_temporary_profile: false } })
+    })
+
+    it('仮のままの既存ユーザーが SNS でログインしても、名前・画像・印を変えず、画像の取り込みもしない', async () => {
+      const { isGoogleProfileImageUrl } = await vi.importActual<
+        typeof import('@shokujii/common/utils/googleProfileImage.js')
+      >('@shokujii/common/utils/googleProfileImage.js')
+      isGoogleProfileImageUrlMock.mockImplementation((url: string) => isGoogleProfileImageUrl(url))
+      getAuthUserMock.mockResolvedValue({
+        providerData: [{ email: 'existing@example.com', displayName: 'SNS User', photoURL: GOOGLE_PHOTO_URL }],
+      })
+      getUserMock.mockResolvedValue({
+        id: 'uid-existing',
+        user_email: 'existing@example.com',
+        user_name: 'ハンバーガー部長',
+        user_image_url: 'preset:hamburger',
+        is_temporary_profile: true,
+      })
+
+      const result = await callUpdateProfileFromProviders('uid-existing')
+
+      expect(result).toMatchObject({
+        user: { user_name: 'ハンバーガー部長', user_image_url: 'preset:hamburger', is_temporary_profile: true },
+      })
+      expect(fetchGoogleProfileImageMock).not.toHaveBeenCalled()
+      expect(fileSaveMock).not.toHaveBeenCalled()
+      expect(saveUserMock).not.toHaveBeenCalled()
+    })
   })
 })

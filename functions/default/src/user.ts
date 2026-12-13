@@ -25,6 +25,7 @@ import { savePassCode, ShokujiiPassCode, getValidPassCodeFromEmail, deletePassCo
 import { send } from './utils/sendgrid.js'
 import { DEFAULT_FROM } from './utils/mail.js'
 import { createModuleLogger } from './utils/logger.js'
+import { resolveTemporaryProfile } from './utils/temporaryProfile.js'
 import { deliverUserPassCodeForLogin } from './utils/verificationTestOutbox.js'
 import { STORAGE_CACHE_CONTROL_PUBLIC_SHORT } from '@shokujii/common/constants/storageCacheControl.js'
 
@@ -145,6 +146,7 @@ export const confirmEmailRegistration = onCall<
     await saveUser(
       new ShokujiiUser(uid, {
         user_email: email,
+        ...resolveTemporaryProfile({ isNewUser: true }),
       }),
     )
     await deletePassCode(passCodeDocument.id)
@@ -323,6 +325,17 @@ export const updateProfileFromProviders = onCall<
       throw new HttpsError('already-exists', 'The email address has been already used')
     }
   }
+
+  // SNS の値で埋まらなかった名前と画像は、新規ユーザーに限り仮のもので埋める。
+  // この関数はログインのたびに呼ばれるので、既存ユーザーには入れない（#2586）
+  Object.assign(
+    user,
+    resolveTemporaryProfile({
+      isNewUser: isNewFirestoreUser,
+      userName: user.user_name,
+      userImageUrl: user.user_image_url,
+    }),
+  )
 
   // 新規ユーザーの場合は空オブジェクトとの比較になるので必ず保存、
   // 既存ユーザーの場合は差分がある場合のみ保存
