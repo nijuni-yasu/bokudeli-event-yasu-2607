@@ -93,6 +93,12 @@ const userImagePreview = ref<string | undefined>(undefined)
 
 const isNewUser = history.state?.isNewUser ?? false
 
+// 登録直後の人に、仮の名前と画像を入れたことを知らせる。一度閉じたら、ランダムボタンで変えても出し直さない
+const isTemporaryProfileNoticeClosed = ref(false)
+const isOpenTemporaryProfileNotice = computed(
+  () => isNewUser && user.value?.is_temporary_profile === true && !isTemporaryProfileNoticeClosed.value,
+)
+
 const isSoleManager = ref<boolean | null>(null)
 const isOpenDeleteAccountDialog = ref(false)
 const isOpenDeleteCompleteDialog = ref(false)
@@ -344,9 +350,6 @@ const handleDeleteCompleteOkClick = async () => {
         <v-col lg="6" md="8" sm="10" cols="12" class="px-1">
           <v-sheet class="rounded-lg py-14 px-6 px-sm-16">
             <div class="text-center text-h3 font-weight-bold">{{ $t('profile.profile_settings') }}</div>
-            <p v-if="isNewUser && user?.is_temporary_profile" class="pre-line text-center mt-4 mb-0">
-              {{ $t('profile.temporary_profile_description') }}
-            </p>
 
             <v-sheet class="d-flex justify-center mt-4 mb-12">
               <div style="position: relative">
@@ -632,6 +635,17 @@ const handleDeleteCompleteOkClick = async () => {
         {{ $t('profile.unlink_modal_title') }}
       </v-card-text>
     </confirm-dialog>
+
+    <v-dialog :model-value="isOpenTemporaryProfileNotice" max-width="420px" persistent>
+      <v-card class="pa-4">
+        <v-card-text class="pre-line text-center">{{ $t('profile.temporary_profile_description') }}</v-card-text>
+        <v-card-actions class="justify-center">
+          <v-btn color="primary" variant="flat" min-width="120" @click="isTemporaryProfileNoticeClosed = true">{{
+            $t('ok')
+          }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
     <v-dialog v-model="isOpenDeleteAccountDialog" max-width="420px" persistent>
       <v-card class="pa-4">
