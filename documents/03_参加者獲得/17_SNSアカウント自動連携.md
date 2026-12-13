@@ -209,7 +209,7 @@ sns_name: {
 - 画面表示時: **開始トースト**（`passcode.auto_linkage_notice`）を表示（§4.6.2）
 - 画面表示時: `runAutoLinkageOnMount` で `requestEmailLogin` により **初回 OTP を自動送信**（#2184 修正後）
 - ConfirmDialog の OK: 説明確認後にダイアログを閉じる（デフォルトラベル `OK`）
-- OTP 再送: 画面下部の「コードを再送信する」ボタン（`passcode.resend` / `reSendPassCode`）
+- OTP 再送: 画面下部の「パスコードを再送信する」ボタン（`passcode.resend` / `reSendPassCode`）
 - 6 桁入力 → `confirmEmailLogin` → `signInWithCustomToken`
 - その後 **pendingLink の消費** で SNS 連携（仕様上の期待。§7 参照）
 
@@ -441,7 +441,7 @@ sns_name: {
 メールアドレス（OTP）で登録済みのアカウントに対し、**同じメールの Facebook**（Google も同様）でログインしようとしたとき:
 
 1. パスコード画面には遷移するが **初回メールが送信されない**
-2. 「コードを再送信する」で OTP は届く
+2. 「パスコードを再送信する」で OTP は届く
 3. OTP でログインはできるが **SNS 連携が完了しない**（メールログインのみ）
 
 ### 7.2 原因
