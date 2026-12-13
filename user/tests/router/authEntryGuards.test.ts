@@ -93,38 +93,6 @@ describe('authEntryGuards', () => {
       expect(result).toEqual({ path: '/register', query: {} })
     })
 
-    it('/cart かつ isNewUser なら delete して /cart へ戻す', async () => {
-      mockGetAdditionalUserInfo.mockReturnValue({ isNewUser: true })
-      const userCredential = createUserCredential()
-
-      const result = await handleProfileUpdateFailure('/cart', {}, userCredential, new Error('failed'))
-
-      expect(mockDelete).toHaveBeenCalledOnce()
-      expect(result).toEqual({ path: '/cart', query: {} })
-      expect(window.alert).toHaveBeenCalledWith('register.register_fail')
-    })
-
-    it('/cart かつ既存ユーザーなら delete せず signOut して /cart へ戻す', async () => {
-      mockGetAdditionalUserInfo.mockReturnValue({ isNewUser: false })
-      const userCredential = createUserCredential()
-
-      const result = await handleProfileUpdateFailure('/cart', {}, userCredential, new Error('failed'))
-
-      expect(mockDelete).not.toHaveBeenCalled()
-      expect(mockSignOut).toHaveBeenCalledOnce()
-      expect(result).toEqual({ path: '/cart', query: {} })
-    })
-
-    it('/cart で already-exists でも /cart へ戻す', async () => {
-      mockGetAdditionalUserInfo.mockReturnValue({ isNewUser: true })
-      const error = new FirebaseError('functions/already-exists', 'already exists')
-
-      const result = await handleProfileUpdateFailure('/cart', {}, createUserCredential(), error)
-
-      expect(result).toEqual({ path: '/cart', query: {} })
-      expect(window.alert).toHaveBeenCalledWith('register.already_registered')
-    })
-
     it('already-exists なら /register へリダイレクトする', async () => {
       mockGetAdditionalUserInfo.mockReturnValue({ isNewUser: true })
       const userCredential = createUserCredential()

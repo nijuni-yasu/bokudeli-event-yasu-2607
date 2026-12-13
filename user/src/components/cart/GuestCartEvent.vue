@@ -112,6 +112,7 @@ const subtotal = computed(() => lines.value.reduce((sum, line) => sum + line.tot
       <span class="text-body-1">{{ $t('cart.subtotal') }}</span>
       <span class="text-h4 font-weight-bold">¥{{ priceString(subtotal) }}</span>
     </div>
+    <p class="mt-1 mb-0 text-end text-body-2 text-medium-emphasis">{{ $t('guest_cart.discount_note') }}</p>
   </v-card>
 </template>
 

@@ -90,8 +90,8 @@ const resend = async (): Promise<void> => {
     <v-card class="px-4 py-8">
       <h2 class="text-h5 font-weight-bold text-center">{{ $t('guest_cart.enter_code') }}</h2>
       <p class="mt-3 mb-0 text-center text-break">{{ $t('guest_cart.enter_code_description', { email }) }}</p>
-      <p v-if="mode === 'login'" class="mt-2 mb-0 text-center text-body-2">
-        {{ $t('guest_cart.login_code_description') }}
+      <p class="mt-2 mb-0 text-center text-body-2">
+        {{ mode === 'login' ? $t('guest_cart.login_code_description') : $t('guest_cart.register_code_description') }}
       </p>
 
       <v-otp-input

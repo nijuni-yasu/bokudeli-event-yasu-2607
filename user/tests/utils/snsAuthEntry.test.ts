@@ -57,15 +57,6 @@ describe('startSnsAuthEntry', () => {
     expect(result).toEqual({ status: 'completed', navigation: { path: '/register', query: { a: '1' } } })
   })
 
-  it('/cart から呼んだときは /cart として後処理する', async () => {
-    mocks.signInByProviderService.mockResolvedValue(credential)
-    mocks.resolveAuthSuccessNavigation.mockResolvedValue('/cart')
-
-    await startSnsAuthEntry('/cart', {}, 'google.com')
-
-    expect(mocks.resolveAuthSuccessNavigation).toHaveBeenCalledWith({ path: '/cart', query: {} }, credential, false)
-  })
-
   it('/register から呼んだときは /register として後処理する', async () => {
     mocks.signInByProviderService.mockResolvedValue(credential)
     mocks.resolveAuthSuccessNavigation.mockResolvedValue('/')

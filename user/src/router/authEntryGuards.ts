@@ -64,7 +64,6 @@ export const alertProfileLinkageFailed = (providerId: string | undefined) => {
  * cleanup 失敗時は未ログイン入口（/register）へリダイレクトする。
  * /profile では signOut せず undefined を返し、当該画面に留まる。
  * /login 導線の失敗は明示的にログイン画面へ戻す。
- * /cart では登録もログインもできるので、/register と同じ扱いにしてカート画面へ戻す。
  */
 export async function handleProfileUpdateFailure(
   toPath: string,
@@ -72,12 +71,9 @@ export async function handleProfileUpdateFailure(
   userCredential: UserCredential | null,
   error?: unknown,
 ): Promise<{ path: string; query: LocationQuery } | undefined> {
-  const isRegistrationEntry = toPath === '/register' || toPath === '/cart'
-  // サインアウトするとルーターがトップへ移すので、カート画面でも戻り先を返す
-  const entryPath = toPath === '/cart' ? '/cart' : getUnauthenticatedEntry()
   try {
     if (toPath !== '/profile') {
-      if (isRegistrationEntry && userCredential != null) {
+      if (toPath === '/register' && userCredential != null) {
         const aui = getAdditionalUserInfo(userCredential)
         if (aui?.isNewUser === true) {
           await rejectNewUserOnLogin(userCredential)
@@ -96,7 +92,7 @@ export async function handleProfileUpdateFailure(
       // @ts-expect-error i18n.global.t の型がユニオンになってしまう TODO 直し方確認
       i18n.global.t('login.login_fail_generic'),
     )
-    return { path: entryPath, query }
+    return { path: getUnauthenticatedEntry(), query }
   }
 
   const providerId = userCredential?.providerId
@@ -114,10 +110,10 @@ export async function handleProfileUpdateFailure(
       // @ts-expect-error i18n.global.t の型がユニオンになってしまう TODO 直し方確認
       i18n.global.t('register.already_registered'),
     )
-    return { path: entryPath, query }
+    return { path: getUnauthenticatedEntry(), query }
   }
 
-  if (isRegistrationEntry) {
+  if (toPath === '/register') {
     if (providerId != null) {
       window.alert(
         // @ts-expect-error i18n.global.t の型がユニオンになってしまう TODO 直し方確認
@@ -132,7 +128,7 @@ export async function handleProfileUpdateFailure(
         i18n.global.t('register.register_fail_generic'),
       )
     }
-    return { path: entryPath, query }
+    return { path: getUnauthenticatedEntry(), query }
   }
 
   if (providerId != null) {
@@ -149,5 +145,5 @@ export async function handleProfileUpdateFailure(
       i18n.global.t('login.login_fail_generic'),
     )
   }
-  return { path: toPath === '/login' ? getLogin() : entryPath, query }
+  return { path: toPath === '/login' ? getLogin() : getUnauthenticatedEntry(), query }
 }

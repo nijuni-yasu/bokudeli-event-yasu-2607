@@ -8,14 +8,14 @@ import {
 import { signInWithPendingProviderLink } from '@shokujii/base/utils/redirect'
 import { resolveAuthErrorNavigation, resolveAuthSuccessNavigation } from '@/router/authReturnNavigation'
 
-export type SnsAuthEntryPath = '/login' | '/register' | '/cart'
+export type SnsAuthEntryPath = '/login' | '/register'
 
 export type SnsAuthEntryResult =
   | { status: 'cancelled' }
   | { status: 'completed'; navigation: RouteLocationRaw | undefined }
 
 /**
- * /login・/register・/cart の SNS ボタンから認証する（#1965 #2591）。
+ * /login・/register の SNS ボタンから認証する（#1965）。
  *
  * - ポップアップで認証し、ブロックされたときだけリダイレクトでやり直す（providerService）
  * - 利用者がポップアップを閉じたときは `cancelled` を返す（リダイレクトには切り替えない）
