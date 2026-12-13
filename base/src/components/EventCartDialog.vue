@@ -13,10 +13,15 @@ import MenuStatusChips from '@shokujii/base/components/MenuStatusChips.vue'
 import { NO_ORDER_PARTICIPATION_MENU_ID } from '@shokujii/common/schemas/EventItemType.js'
 import type { CartSelectedItemType } from '@shokujii/common/schemas/menuOption.js'
 import { resolveEventMenuCartOrder } from '@shokujii/common/utils/menuOption.js'
+import type { AddToCartRequest } from '@shokujii/common/apis/order.js'
 
 const props = defineProps<{
   menu: BokudeliEventMenu
   eventId: string
+  /** 追加の処理を差し替える（未ログインのときにブラウザへ控える等。#1716）。渡さなければ addToCart を呼ぶ */
+  // 型の引数名に no-unused-vars が出る（CommunityEdit.vue と同じ）
+  // eslint-disable-next-line no-unused-vars
+  addToCart?: (request: AddToCartRequest) => void | Promise<void>
 }>()
 
 const { t: $t } = useI18n()
@@ -226,7 +231,8 @@ const addCart = async () => {
   isAddingOrder.value = true
   addErrorMessage.value = ''
   try {
-    await eventStore.addToCart({
+    const addToCart = props.addToCart ?? eventStore.addToCart
+    await addToCart({
       community_id: eventStore.event.community_id,
       event_id: eventStore.event.event_id,
       menus: [

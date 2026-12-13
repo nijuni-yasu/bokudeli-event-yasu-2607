@@ -686,6 +686,9 @@ export default {
     email: 'メールアドレス',
     send: '送信',
   },
+  guest_cart: {
+    remove_line: '{menu}をカートから削除',
+  },
   passcode: {
     enter_passcode: 'パスコードを入力',
     enter_passcode_description: '{email}に送信した6桁のコードを入力してください',

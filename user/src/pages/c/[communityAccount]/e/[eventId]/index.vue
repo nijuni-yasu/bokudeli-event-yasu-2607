@@ -2,12 +2,7 @@
 import { ref, reactive, computed, watch, onUnmounted } from 'vue'
 import { convertStoragePathToURL } from '@shokujii/base/utils/storage.js'
 import { useRoute, useRouter } from 'vue-router'
-import {
-  getEventEditPathByRawStatus,
-  getEventEditShopNoticePath,
-  getUnauthenticatedEntry,
-  getManageCommunityPath,
-} from '@/router/utils'
+import { getEventEditPathByRawStatus, getEventEditShopNoticePath, getManageCommunityPath } from '@/router/utils'
 import { type BokudeliEventMenu } from '@shokujii/base/stores/event.js'
 import EventCartDialog from '@shokujii/base/components/EventCartDialog.vue'
 import ConfirmDialog from '@shokujii/base/components/ConfirmDialog.vue'
@@ -28,6 +23,9 @@ import { useDisplay } from 'vuetify'
 import { getChatPath } from '@/router/utils'
 import { useNavigateToEventChat } from '@shokujii/base/composable/useNavigateToEventChat.js'
 import { useMenuLimitRemaining } from '@shokujii/base/composable/useMenuLimitRemaining.js'
+import type { AddToCartRequest } from '@shokujii/common/apis/order.js'
+import { useGuestCartStore } from '@/stores/guestCart'
+import { toGuestCartItemInputs } from '@/utils/guestCart'
 import { usePublicEventNotFoundRedirect } from '@shokujii/base/composable/usePublicEventNotFoundRedirect.js'
 import { useEventStorePageLifecycle } from '@shokujii/base/composable/useEventStorePageLifecycle.js'
 
@@ -46,6 +44,7 @@ const { isMenuLimitSoldOut } = useMenuLimitRemaining(eventId)
 const communityStore = useCommunityStore(communityAccount) as CommunityStore
 const bannersStore = useBannersStore('event_banners')
 const currentUserStore = useCurrentUserStore()
+const guestCartStore = useGuestCartStore()
 const menuNavigation = ref(true)
 const menuListRef = ref()
 let menuListObserver: IntersectionObserver | null = null
@@ -150,8 +149,6 @@ const alertState = reactive({
   isOpen: false,
 })
 
-const isLoginRequired = ref(false)
-
 const selectMenu = (menu: BokudeliEventMenu) => {
   const disabledReason = menuDisabled.value
   if (disabledReason == null) {
@@ -183,20 +180,15 @@ const selectMenu = (menu: BokudeliEventMenu) => {
     return
   }
 
-  // ログインチェック
-  if (currentUserStore.firebaseUser == null) {
-    isLoginRequired.value = true
-    return
-  }
-
   selectedMenuState.menu = menu
   selectedMenuState.isOpen = true
 }
 
-const goToUnauthenticatedEntry = () => {
-  router.push({
-    path: getUnauthenticatedEntry(),
-  })
+/** 未ログインのときは、Firestore に書かずにブラウザへ控える（#1716） */
+const addToGuestCart = (request: AddToCartRequest): void => {
+  for (const input of toGuestCartItemInputs(request, communityAccount, eventStore.menus ?? [])) {
+    guestCartStore.add(input)
+  }
 }
 
 const handleCartAdded = () => {
@@ -392,13 +384,9 @@ onUnmounted(() => {
     v-model="selectedMenuState.isOpen"
     :menu="selectedMenuState.menu"
     :event-id="event.event_id"
+    :add-to-cart="currentUserStore.firebaseUser == null ? addToGuestCart : undefined"
     @added="handleCartAdded"
   ></event-cart-dialog>
-  <confirm-dialog v-model="isLoginRequired" :is-confirm="true" :ok-click="goToUnauthenticatedEntry" max-width="700px">
-    <v-card-text class="pb-0" style="line-height: 2rem; white-space: pre-line">
-      {{ $t('cart_dialog.login') }}
-    </v-card-text>
-  </confirm-dialog>
   <confirm-dialog v-model="alertState.isOpen" :is-confirm="false">{{ alertState.message }}</confirm-dialog>
   <confirm-dialog v-model="isDraftNotice" :ok-text="'OK'" max-width="700px">
     <v-card-text class="text-center py-10 text-h4">

@@ -16,6 +16,7 @@ import { getLogin, getManagePath, getManageNewCommunityPath } from '@/router/uti
 import { hasManagedCommunity } from '@shokujii/base/stores/community.js'
 import { useCurrentUserStore } from '@shokujii/base/stores/currentUser.js'
 import { useChatStore } from '@shokujii/base/stores/chat.js'
+import { useGuestCartStore } from '@/stores/guestCart'
 import { consumePendingToast } from '@shokujii/base/utils/pendingToast.js'
 import { useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
@@ -113,7 +114,13 @@ const handleEventHostClick = async () => {
 }
 
 const { cart } = storeToRefs(useCurrentUserStore())
-const cartMenuCount = computed(() => cart.value?.reduce((sum, item) => sum + item.orders.length, 0) ?? 0)
+const guestCartStore = useGuestCartStore()
+/** 未ログインのときは、ブラウザに控えた数量を出す（#1716） */
+const cartMenuCount = computed(() =>
+  currentUser.value == null
+    ? guestCartStore.count
+    : (cart.value?.reduce((sum, item) => sum + item.orders.length, 0) ?? 0),
+)
 const cartBadgeContent = computed(() => (cartMenuCount.value > 0 ? String(cartMenuCount.value) : ''))
 const chatUnreadCount = computed(() => chatStore.totalUnreadCount)
 const chatBadgeContent = computed(() => {
@@ -187,7 +194,7 @@ const handleChatHeaderClick = (): void => {
         />
       </v-badge>
       <v-badge
-        v-if="currentUser != null"
+        v-if="currentUser != null || cartMenuCount > 0"
         :model-value="cartMenuCount > 0"
         :content="cartBadgeContent"
         color="primary"
