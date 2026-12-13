@@ -125,7 +125,7 @@ describe('resolveAuthSuccessNavigation', () => {
     expect(result).toEqual({ path: '/register/complete', state: { isNewUser: false } })
   })
 
-  it('新規で名前を仮で埋めた人は /register/complete へ', async () => {
+  it('新規で名前を仮で埋めた人も /profile へ', async () => {
     mocks.getAdditionalUserInfo.mockReturnValue({ isNewUser: true })
     mocks.updateProfileFromProviders.mockResolvedValue({
       data: { user: shokujiiUser({ user_image_url: 'preset:hamburger', is_temporary_profile: true }) },
@@ -133,17 +133,7 @@ describe('resolveAuthSuccessNavigation', () => {
 
     const result = await resolveAuthSuccessNavigation({ path: '/register', query: {} }, credential, false)
 
-    expect(result).toEqual({ path: '/register/complete', state: { isNewUser: true } })
-  })
-
-  it('登録完了の画面を読み込み直しても、仮のままの新規ユーザーは同じ画面に留まる', async () => {
-    mocks.updateProfileFromProviders.mockResolvedValue({
-      data: { user: shokujiiUser({ user_image_url: 'preset:hamburger', is_temporary_profile: true }) },
-    })
-
-    const result = await resolveAuthSuccessNavigation({ path: '/register/complete', query: {} }, null, true)
-
-    expect(result).toEqual({ path: '/register/complete', state: { isNewUser: true } })
+    expect(result).toEqual({ path: '/profile', state: { isNewUser: true } })
   })
 
   it('新規で SNS の名前が入り、画像だけを仮で埋めた人は /profile へ', async () => {

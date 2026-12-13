@@ -79,4 +79,3 @@ export const getPassCode = (email: string, mode: PassCodeMode = 'login') => ({
   path: '/pass-code',
   state: { email, mode },
 })
-export const getRegisterComplete = (isNewUser: boolean) => ({ path: '/register/complete', state: { isNewUser } })

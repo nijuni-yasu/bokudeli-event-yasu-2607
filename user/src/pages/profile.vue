@@ -208,13 +208,13 @@ const profileSubmit = async () => {
       }
     }
 
-    notification.show($t('profile.update_profile'), 'success')
-
-    // isNewUser の時だけリダイレクトする
+    // 登録直後は、変えずに進む人もいるので変更の通知は出さず、登録前にいたページへ戻す
     if (isNewUser) {
       const redirectPath = getRedirectPath() ?? '/'
       return await router.push(redirectPath)
     }
+
+    notification.show($t('profile.update_profile'), 'success')
   } catch (error) {
     console.warn('Error profile submit:', error)
   } finally {
@@ -344,6 +344,9 @@ const handleDeleteCompleteOkClick = async () => {
         <v-col lg="6" md="8" sm="10" cols="12" class="px-1">
           <v-sheet class="rounded-lg py-14 px-6 px-sm-16">
             <div class="text-center text-h3 font-weight-bold">{{ $t('profile.profile_settings') }}</div>
+            <p v-if="isNewUser && user?.is_temporary_profile" class="pre-line text-center mt-4 mb-0">
+              {{ $t('profile.temporary_profile_description') }}
+            </p>
 
             <v-sheet class="d-flex justify-center mt-4 mb-12">
               <div style="position: relative">
@@ -391,7 +394,7 @@ const handleDeleteCompleteOkClick = async () => {
             </v-sheet>
             <v-row justify="center">
               <v-btn class="rounded-xl" color="primary" :loading="isProfileLoading" type="submit">{{
-                $t('profile.change_settings')
+                isNewUser ? $t('profile.start_with_profile') : $t('profile.change_settings')
               }}</v-btn>
             </v-row>
           </v-sheet>
