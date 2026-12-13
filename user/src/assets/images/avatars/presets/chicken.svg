@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#DAD0F6" />
+  <g transform="translate(-1 11) scale(0.98) rotate(42 256 256)">
+    <rect x="236" y="330" width="40" height="100" fill="#FFF6E2" />
+    <circle cx="234" cy="434" r="27" fill="#FFF6E2" />
+    <circle cx="278" cy="434" r="27" fill="#FFF6E2" />
+    <path d="M256 48C336 48 378 112 372 184C368 240 330 270 312 310C304 330 302 344 296 358C288 374 224 374 216 358C210 344 208 330 200 310C182 270 144 240 140 184C134 112 176 48 256 48Z" fill="#C8702E" />
+    <path d="M180 190C172 130 206 88 256 88C226 108 206 146 210 196C212 214 184 212 180 190Z" fill="#E39A45" />
+    <g fill="none" stroke="#F0B868" stroke-width="10" stroke-linecap="round">
+      <path d="M290 110L304 118" />
+      <path d="M332 164L336 178" />
+      <path d="M272 168L286 160" />
+      <path d="M248 226L260 234" />
+      <path d="M304 226L314 214" />
+      <path d="M264 290L276 282" />
+      <path d="M226 278L234 290" />
+    </g>
+    <g fill="none" stroke="#96491A" stroke-width="10" stroke-linecap="round">
+      <path d="M252 130L264 138" />
+      <path d="M318 136L328 130" />
+      <path d="M296 190L306 198" />
+      <path d="M226 238L222 250" />
+      <path d="M282 252L292 260" />
+      <path d="M250 320L262 326" />
+    </g>
+  </g>
+</svg>
