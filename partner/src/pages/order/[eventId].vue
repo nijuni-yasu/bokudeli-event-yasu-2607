@@ -356,7 +356,12 @@ const downloadNamesPrint = async () => {
                 <td>
                   <a :href="getUserUrl(originHost, order.user_id)" class="name-link" target="_blank">
                     <div class="d-flex align-center">
-                      <UserAvatar :user="(useUserStore(order.user_id) as UserStore).user" :size="40" class="me-2" />
+                      <UserAvatar
+                        :user="(useUserStore(order.user_id) as UserStore).user"
+                        :size="40"
+                        :preset-origin="`https://${originHost}`"
+                        class="me-2"
+                      />
                       {{ eventStore.members?.find((m) => m.user_id === order.user_id)?.user_name }}
                     </div>
                   </a>

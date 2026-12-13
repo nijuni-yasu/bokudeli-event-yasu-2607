@@ -122,7 +122,7 @@ export async function resolveAuthErrorNavigation(
 /**
  * SNS 認証（リダイレクト復帰・ポップアップ）が成功したあとの処理をして、遷移先を返す。
  * - /login で新規ユーザーだった場合は Auth ユーザーを削除して /register へ
- * - プロフィールを SNS の情報で更新し、未設定項目に応じて登録画面へ
+ * - プロフィールを SNS の情報で更新し、未設定項目と「仮のまま」の印に応じて登録画面へ
  * undefined のときは遷移しない（/profile での連携など）。
  *
  * @param historyIsNewUser 遷移元の history.state に積まれた新規ユーザーフラグ
@@ -197,6 +197,13 @@ export async function resolveAuthSuccessNavigation(
   }
 
   if (isNewUser) {
+    // 名前を仮で埋めた人には、登録完了の画面で仮の名前と画像を見せる（#2587）
+    if (shokujiiUser.is_temporary_profile) {
+      return {
+        path: '/register/complete',
+        state: { isNewUser },
+      }
+    }
     return {
       path: '/profile',
       state: { isNewUser },

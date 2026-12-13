@@ -72,6 +72,8 @@ export default defineConfig(({ command }) => {
 
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+          // 仮のユーザー画像は表示するときに1枚ずつ読む。事前に読み込むと、初めて来た人に全枚数を配ることになる（#2587）
+          globIgnores: ['**/node_modules/**/*', 'avatar-presets/**'],
           navigateFallbackDenylist: [/\/__\/auth/],
         },
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg'],

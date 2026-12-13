@@ -60,7 +60,7 @@ vi.mock('@/router/authEntryGuards.js', () => ({
 import { resolveAuthErrorNavigation, resolveAuthSuccessNavigation } from '@/router/authReturnNavigation'
 
 const credential = { providerId: 'google.com', operationType: 'signIn' } as UserCredential
-const shokujiiUser = (overrides: Record<string, string> = {}) => ({
+const shokujiiUser = (overrides: Record<string, string | boolean> = {}) => ({
   user_email: 'a@example.com',
   user_name: 'name',
   user_image_url: 'https://example.com/a.png',
@@ -123,6 +123,49 @@ describe('resolveAuthSuccessNavigation', () => {
     const result = await resolveAuthSuccessNavigation({ path: '/login', query: {} }, credential, false)
 
     expect(result).toEqual({ path: '/register/complete', state: { isNewUser: false } })
+  })
+
+  it('新規で名前を仮で埋めた人は /register/complete へ', async () => {
+    mocks.getAdditionalUserInfo.mockReturnValue({ isNewUser: true })
+    mocks.updateProfileFromProviders.mockResolvedValue({
+      data: { user: shokujiiUser({ user_image_url: 'preset:hamburger', is_temporary_profile: true }) },
+    })
+
+    const result = await resolveAuthSuccessNavigation({ path: '/register', query: {} }, credential, false)
+
+    expect(result).toEqual({ path: '/register/complete', state: { isNewUser: true } })
+  })
+
+  it('登録完了の画面を読み込み直しても、仮のままの新規ユーザーは同じ画面に留まる', async () => {
+    mocks.updateProfileFromProviders.mockResolvedValue({
+      data: { user: shokujiiUser({ user_image_url: 'preset:hamburger', is_temporary_profile: true }) },
+    })
+
+    const result = await resolveAuthSuccessNavigation({ path: '/register/complete', query: {} }, null, true)
+
+    expect(result).toEqual({ path: '/register/complete', state: { isNewUser: true } })
+  })
+
+  it('新規で SNS の名前が入り、画像だけを仮で埋めた人は /profile へ', async () => {
+    mocks.getAdditionalUserInfo.mockReturnValue({ isNewUser: true })
+    mocks.updateProfileFromProviders.mockResolvedValue({
+      data: { user: shokujiiUser({ user_image_url: 'preset:hamburger', is_temporary_profile: false }) },
+    })
+
+    const result = await resolveAuthSuccessNavigation({ path: '/register', query: {} }, credential, false)
+
+    expect(result).toEqual({ path: '/profile', state: { isNewUser: true } })
+  })
+
+  it('仮のままの既存ユーザーがログインしたときは元いたページへ', async () => {
+    mocks.getRedirectPath.mockReturnValue('/c/abc')
+    mocks.updateProfileFromProviders.mockResolvedValue({
+      data: { user: shokujiiUser({ user_image_url: 'preset:hamburger', is_temporary_profile: true }) },
+    })
+
+    const result = await resolveAuthSuccessNavigation({ path: '/login', query: {} }, credential, false)
+
+    expect(result).toBe('/c/abc')
   })
 
   it('メールアドレスが無ければ /register/email へ', async () => {
