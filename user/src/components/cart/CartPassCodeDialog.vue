@@ -2,6 +2,7 @@
 import { FirebaseError } from 'firebase/app'
 import { clearCartSignupPending } from '@/utils/cartSignupPending'
 import type { PassCodeMode } from '@/router/utils'
+import { useGuestCartSyncStore } from '@/stores/guestCartSync'
 import { SwitchToLoginCodeError, useEmailPassCode } from '@/utils/useEmailPassCode'
 
 /** カート画面の上で、メールアドレスに送った6桁のコードを入力してログインするダイアログ（#2591） */
@@ -22,6 +23,7 @@ const route = useRoute()
 const router = useRouter()
 const { t: $t } = useI18n()
 const { sendPassCode, confirmPassCode } = useEmailPassCode()
+const guestCartSyncStore = useGuestCartSyncStore()
 
 const passCode = ref('')
 const isConfirming = ref(false)
@@ -34,15 +36,17 @@ const confirm = async (input: string): Promise<void> => {
   isResent.value = false
   errorMessage.value = null
   try {
-    const result = await confirmPassCode(props.email, props.mode, input)
-    if (result.status === 'switched-to-login') {
-      passCode.value = ''
-      emit('sent', 'login')
-      return
-    }
-    clearCartSignupPending()
-    // 画面は移らないが、ログインした人に応じたルーターのガード（エンタープライズの利用者の制限など）は通す
-    await router.replace({ path: route.path, query: route.query, force: true })
+    await guestCartSyncStore.holdWhileSigningIn(async () => {
+      const result = await confirmPassCode(props.email, props.mode, input)
+      if (result.status === 'switched-to-login') {
+        passCode.value = ''
+        emit('sent', 'login')
+        return
+      }
+      clearCartSignupPending()
+      // 画面は移らないが、ログインした人に応じたルーターのガード（エンタープライズの利用者の制限など）は通す
+      await router.replace({ path: route.path, query: route.query, force: true })
+    })
   } catch (error: unknown) {
     console.warn('Error confirming pass code on cart:', error)
     passCode.value = ''

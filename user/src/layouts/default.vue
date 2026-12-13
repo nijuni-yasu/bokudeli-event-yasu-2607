@@ -12,11 +12,12 @@ import UserProfile from '@/components/UserProfile.vue'
 import Footer from '@/components/Footer.vue'
 import { useNavItems } from '@/navigation'
 import type { Notification } from '@shokujii/base/types/index.js'
-import { getLogin, getManagePath, getManageNewCommunityPath } from '@/router/utils'
+import { getCartPath, getLogin, getManagePath, getManageNewCommunityPath } from '@/router/utils'
 import { hasManagedCommunity } from '@shokujii/base/stores/community.js'
 import { useCurrentUserStore } from '@shokujii/base/stores/currentUser.js'
 import { useChatStore } from '@shokujii/base/stores/chat.js'
 import { useGuestCartStore } from '@/stores/guestCart'
+import { useGuestCartSyncStore } from '@/stores/guestCartSync'
 import { consumePendingToast } from '@shokujii/base/utils/pendingToast.js'
 import { useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
@@ -24,6 +25,7 @@ import { getAuth, type User } from 'firebase/auth'
 import TagImportHintHost from '@shokujii/base/components/TagImportHintHost.vue'
 
 const router = useRouter()
+const { t: $t } = useI18n()
 const route = useRoute()
 const { smAndDown } = useDisplay()
 const layoutConfigStore = useLayoutConfigStore()
@@ -120,6 +122,18 @@ const cartMenuCount = computed(() =>
   currentUser.value == null
     ? guestCartStore.count
     : (cart.value?.reduce((sum, item) => sum + item.orders.length, 0) ?? 0),
+)
+
+// カート画面では、画面の上のお知らせで知らせる（#2592）
+const guestCartSyncStore = useGuestCartSyncStore()
+watch(
+  () => guestCartSyncStore.hasNotice,
+  (hasNotice) => {
+    if (hasNotice && route.path !== getCartPath()) {
+      notification.message = $t('guest_cart.not_added_toast')
+      notification.color = 'warning'
+    }
+  },
 )
 const cartBadgeContent = computed(() => (cartMenuCount.value > 0 ? String(cartMenuCount.value) : ''))
 const chatUnreadCount = computed(() => chatStore.totalUnreadCount)

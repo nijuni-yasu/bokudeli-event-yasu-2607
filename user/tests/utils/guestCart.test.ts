@@ -134,6 +134,12 @@ describe('addGuestCartItem', () => {
     expect(addGuestCartItem([item()], added, meta)).toEqual([item(), { ...added, id: 'new', added_at: 2 }])
   })
 
+  it('カートへの追加を試したあとに残った行には足さず、別の行にする', () => {
+    const attempted = item({ attempted_at: 1 })
+
+    expect(addGuestCartItem([attempted], input(), meta)).toEqual([attempted, { ...input(), id: 'new', added_at: 2 }])
+  })
+
   it('「食事は持参する」は数量1で、重ねて足しても増えない', () => {
     const first = addGuestCartItem([], noOrder({ count: 3 }), meta)
     expect(first).toEqual([{ ...noOrder(), id: 'new', added_at: 2 }])

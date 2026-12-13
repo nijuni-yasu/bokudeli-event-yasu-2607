@@ -27,9 +27,11 @@ export type GuestCartItem = {
   /** 追加したときに表示していた1個の価格 */
   presented_menu_price: number
   added_at: number
+  /** ログイン後に addToCart を呼んだ時刻。結果を受け取れずに残った行は、サーバーでは入っていることがある */
+  attempted_at?: number
 }
 
-export type GuestCartItemInput = Omit<GuestCartItem, 'id' | 'added_at'>
+export type GuestCartItemInput = Omit<GuestCartItem, 'id' | 'added_at' | 'attempted_at'>
 
 type EventMenuForCart = ResolveEventMenuCartOrderInput['eventMenu']
 
@@ -82,7 +84,8 @@ const isGuestCartItem = (value: unknown): value is GuestCartItem =>
     (Array.isArray(value.selected_items) && value.selected_items.every(isSelectedItem))) &&
   typeof value.presented_menu_price === 'number' &&
   Number.isFinite(value.presented_menu_price) &&
-  typeof value.added_at === 'number'
+  typeof value.added_at === 'number' &&
+  (value.attempted_at === undefined || typeof value.attempted_at === 'number')
 
 /** 控えた内容を読む。形の合わない行は捨てる。localStorage が使えない環境では空を返す */
 export const readGuestCart = (): GuestCartItem[] => {
@@ -122,7 +125,8 @@ const selectedItemsKey = (selectedItems: readonly CartSelectedItemType[] | undef
  * 控えに1行足す。登録後に入らない事態を減らすため、addToCart（functions）と同じ決まりを守る。
  * - 「食事は持参する」は数量1だけ。お店のメニューを控えているイベントには足せない（throw する）
  * - お店のメニューを足したら、同じイベントの「食事は持参する」を外す
- * - 同じメニューで同じオプションなら、行を増やさず数量を足す。価格が変わっていたら別の行にする
+ * - 同じメニューで同じオプションなら、行を増やさず数量を足す。価格が変わっていたら別の行にする。
+ *   addToCart を呼んだあとに残った行には足さない（足すと、新しい分も自動で送られなくなる）
  */
 export const addGuestCartItem = (
   items: readonly GuestCartItem[],
@@ -146,6 +150,7 @@ export const addGuestCartItem = (
   const same = rest.find(
     (item) =>
       isSameEvent(item) &&
+      item.attempted_at === undefined &&
       item.menu_id === input.menu_id &&
       item.presented_menu_price === input.presented_menu_price &&
       selectedItemsKey(item.selected_items) === selectedItemsKey(input.selected_items),

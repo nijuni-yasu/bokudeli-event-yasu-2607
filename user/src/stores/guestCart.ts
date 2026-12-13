@@ -18,9 +18,12 @@ export const useGuestCartStore = defineStore('guestCart', () => {
   // localStorage に書けない環境では、ページを開いている間だけメモリに持つ
   let isPersisted = true
 
+  /** ほかのタブの変更も含めた、今の内容 */
+  const getLatest = (): GuestCartItem[] => (isPersisted ? readGuestCart() : items.value)
+
   /** ほかのタブの変更を消さないよう、書く直前の内容に対して変更する */
   const update = (change: (current: readonly GuestCartItem[]) => GuestCartItem[]): void => {
-    const next = change(isPersisted ? readGuestCart() : items.value)
+    const next = change(getLatest())
     isPersisted = writeGuestCart(next)
     items.value = next
   }
@@ -37,6 +40,11 @@ export const useGuestCartStore = defineStore('guestCart', () => {
     update((current) => current.filter((item) => item.event_id !== eventId))
   }
 
+  const markAttempted = (id: string): void => {
+    const attempted_at = Date.now()
+    update((current) => current.map((item) => (item.id === id ? { ...item, attempted_at } : item)))
+  }
+
   window.addEventListener('storage', (event) => {
     // key が null なのは、ほかのタブで localStorage が丸ごと消されたとき
     if (event.key === GUEST_CART_STORAGE_KEY || event.key === null) {
@@ -44,5 +52,5 @@ export const useGuestCartStore = defineStore('guestCart', () => {
     }
   })
 
-  return { items, count, add, remove, removeEvent }
+  return { items, count, getLatest, add, remove, removeEvent, markAttempted }
 })

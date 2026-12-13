@@ -6,6 +6,7 @@ import { isInAppBrowser } from '@shokujii/base/utils/browser'
 import { clearStalePendingLinkRequestOutsideAutoLinkage, setRedirectPath } from '@shokujii/base/utils/redirect'
 import CartPassCodeDialog from '@/components/cart/CartPassCodeDialog.vue'
 import { getCartPath, getUnauthenticatedEntry, type PassCodeMode } from '@/router/utils'
+import { useGuestCartSyncStore } from '@/stores/guestCartSync'
 import {
   clearCartSignupPending,
   readCartSignupPending,
@@ -25,6 +26,7 @@ const { t: $t } = useI18n()
 const { requiredValidator, emailValidator } = useValidators()
 const { sendPassCode } = useEmailPassCode()
 const navigateAfterSnsAuth = useNavigateAfterSnsAuth()
+const guestCartSyncStore = useGuestCartSyncStore()
 
 // アプリ内ブラウザでは SNS のログインを使えないので、メールアドレスだけにする
 const canUseOtherMethods = !isInAppBrowser(navigator.userAgent)
@@ -66,13 +68,15 @@ const continueWithGoogle = async (): Promise<void> => {
   clearStalePendingLinkRequestOutsideAutoLinkage({})
   setRedirectPath(getCartPath())
   try {
-    // ポップアップがブロックされないよう、ボタン押下からここまで await を挟まない（#1965）
-    const result = await startSnsAuthEntry('/cart', route.query, GOOGLE_PROVIDER_ID)
-    if (result.status === 'cancelled') {
-      notification.show($t('login.login_cancelled'), 'info')
-      return
-    }
-    await navigateAfterSnsAuth(result.navigation)
+    // ポップアップがブロックされないよう、ボタン押下からログインの開始まで await を挟まない（#1965）
+    await guestCartSyncStore.holdWhileSigningIn(async () => {
+      const result = await startSnsAuthEntry('/cart', route.query, GOOGLE_PROVIDER_ID)
+      if (result.status === 'cancelled') {
+        notification.show($t('login.login_cancelled'), 'info')
+        return
+      }
+      await navigateAfterSnsAuth(result.navigation)
+    })
   } catch (error: unknown) {
     console.error(error)
     notification.show($t('login.login_fail', { sns_name: $t(`sns_name['${GOOGLE_PROVIDER_ID}']`) }), 'error')
