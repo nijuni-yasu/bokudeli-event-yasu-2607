@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { requestEmailLogin, requestEmailRegistration } from '@shokujii/base/apis/user'
 import ConfirmDialog from '@shokujii/base/components/ConfirmDialog.vue'
 import { useNotification } from '@shokujii/base/composable/notification'
 import { useValidators } from '@shokujii/base/composable/validators.js'
@@ -9,9 +8,9 @@ import FacebookIcon from '@shokujii/base/icons/facebook.vue'
 import XIcon from '@shokujii/base/icons/x'
 import AuthEntryLayout from '@/components/auth/AuthEntryLayout.vue'
 import { getPassCode } from '@/router/utils'
-import { isAlreadyRegisteredEmailError } from '@/utils/emailAuthError'
 import { getLinkRequestDialogParams, parseLoginQueryPids, runLoginPageMountAutoLinkage } from '@/utils/loginAutoLinkage'
 import { startSnsAuthEntry } from '@/utils/snsAuthEntry'
+import { SwitchToLoginCodeError, useEmailPassCode } from '@/utils/useEmailPassCode'
 import { useNavigateAfterSnsAuth } from '@/utils/useNavigateAfterSnsAuth'
 
 const route = useRoute()
@@ -20,6 +19,7 @@ const notification = useNotification()
 const { t: $t } = useI18n()
 const { requiredValidator, emailValidator } = useValidators()
 const navigateAfterSnsAuth = useNavigateAfterSnsAuth()
+const { sendPassCode } = useEmailPassCode()
 
 const isLoading = ref<ProviderIdType | 'custom' | null>(null)
 const isValid = ref(false)
@@ -49,10 +49,11 @@ const handleRegister = async (providerId: ProviderIdType | 'custom', emailInput?
       if (emailInput == null) {
         throw new Error('Email is required')
       }
-      await requestEmailRegistration({
-        email: emailInput,
-      })
-      await router.push(getPassCode(emailInput, 'register'))
+      const sentMode = await sendPassCode(emailInput, 'register')
+      if (sentMode === 'login') {
+        notification.show($t('register.already_registered_login_code'), 'info')
+      }
+      await router.push(getPassCode(emailInput, sentMode))
     } else {
       // ポップアップがブロックされないよう、ボタン押下からここまで await を挟まない（#1965）
       // 既存アカウントも通常ログインする（後処理はリダイレクト復帰時と同じ）
@@ -65,16 +66,8 @@ const handleRegister = async (providerId: ProviderIdType | 'custom', emailInput?
     }
   } catch (error) {
     console.error(error)
-    if (providerId === 'custom' && emailInput != null && isAlreadyRegisteredEmailError(error)) {
-      try {
-        await requestEmailLogin({ email: emailInput })
-        notification.show($t('register.already_registered_login_code'), 'info')
-        await router.push(getPassCode(emailInput, 'login'))
-      } catch (loginError) {
-        console.error(loginError)
-        notification.show($t('login.login_fail_generic'), 'error')
-      }
-      return
+    if (error instanceof SwitchToLoginCodeError) {
+      notification.show($t('login.login_fail_generic'), 'error')
     } else {
       notification.show($t('register.register_fail', { sns_name: $t(`sns_name['${providerId}']`) }), 'error')
     }
