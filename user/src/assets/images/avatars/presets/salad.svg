@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#FFD9C2" />
+  <g transform="translate(0 -14)">
+    <path d="M96 262C78 222 104 186 144 190C148 150 196 130 228 152C254 116 312 120 328 156C372 144 412 178 402 216C428 228 428 252 416 266Z" fill="#6DAF4B" />
+    <path d="M134 264C120 226 146 204 176 212C186 176 232 168 254 196C280 170 322 180 330 212C364 202 390 230 378 264Z" fill="#A5CF7A" />
+    <g fill="none" stroke="#6DAF4B" stroke-width="8" stroke-linecap="round">
+      <path d="M176 214L192 250" />
+      <path d="M254 198V240" />
+      <path d="M330 214L316 248" />
+    </g>
+    <circle cx="154" cy="236" r="36" fill="#E2533F" />
+    <circle cx="268" cy="240" r="38" fill="#4E9A4F" />
+    <circle cx="268" cy="240" r="30" fill="#DDF0BE" />
+    <circle cx="222" cy="244" r="38" fill="#4E9A4F" />
+    <circle cx="222" cy="244" r="30" fill="#DDF0BE" />
+    <g fill="#A5CF7A">
+      <circle cx="222" cy="228" r="5" />
+      <circle cx="208" cy="238" r="5" />
+      <circle cx="236" cy="238" r="5" />
+    </g>
+    <ellipse cx="346" cy="240" rx="42" ry="36" fill="#FFFFFF" />
+    <circle cx="342" cy="238" r="20" fill="#FFA928" />
+    <clipPath id="bowl"><path d="M80 258H432C432 336 386 392 320 404H192C126 392 80 336 80 258Z" /></clipPath>
+    <path d="M80 258H432C432 336 386 392 320 404H192C126 392 80 336 80 258Z" fill="#4F86C6" />
+    <path d="M60 310Q256 364 452 310V336Q256 390 60 336Z" fill="#FFFFFF" clip-path="url(#bowl)" />
+    <path d="M192 400H320L312 420H200Z" fill="#3D6EA8" />
+  </g>
+</svg>
