@@ -7,8 +7,14 @@ import { useEventStore, type EventStore } from '@shokujii/base/stores/event.js'
 import { FIRESTORE_LOADING } from '@shokujii/base/utils/const.js'
 import { reportClientError } from '@shokujii/base/utils/reportClientError.js'
 import { isInAppBrowser } from '@shokujii/base/utils/browser'
-import { getRedirectPath, handleRedirect, setRedirectPath } from '@shokujii/base/utils/redirect'
+import {
+  clearStalePendingLinkRequestOutsideAutoLinkage,
+  getRedirectPath,
+  handleRedirect,
+  setRedirectPath,
+} from '@shokujii/base/utils/redirect'
 import { resolveAuthErrorNavigation, resolveAuthSuccessNavigation } from './authReturnNavigation.js'
+import { isRedirectReturnPath, resolveRedirectReturnAction } from './redirectReturn.js'
 import { getManageCommunityListPath, getUnauthenticatedEntry } from './utils'
 import { isEnterpriseUserFromClaims } from '@shokujii/base/utils/enterpriseUserClaims.js'
 import { resolveDocumentTitle } from './documentTitle.js'
@@ -136,7 +142,11 @@ export const setupRouter = (router: Router) => {
 
     // リダイレクトで戻ってきた場合の処理
     // TODO リダイレクトの返りは一つのページにまとめた方がよいかもしれない
-    if (['/login', '/register', '/register/complete', '/profile', '/pass-code'].includes(to.path)) {
+    if (isRedirectReturnPath(to.path)) {
+      // カート画面は SNS 連携の途中で開く画面ではない。残っている連携の依頼を handleRedirect に拾わせない
+      if (to.path === '/cart') {
+        clearStalePendingLinkRequestOutsideAutoLinkage({})
+      }
       let user = null
       let userCredential: UserCredential | null = null
       try {
@@ -148,16 +158,15 @@ export const setupRouter = (router: Router) => {
 
       // 未ログインのときは無駄な通信が発生するのでここで終了
       // userCredential は null でも意味がある（passcode の初回ログイン時など）
-      if (user == null) {
-        if (to.path === '/pass-code') {
-          return undefined
-        }
-        return getRedirectPath() ?? undefined
-      }
-
-      // OAuth 復帰でない /pass-code（メール変更 OTP 等）はガード処理をスキップする
-      if (to.path === '/pass-code' && userCredential == null) {
+      const action = resolveRedirectReturnAction(to.path, {
+        isSignedIn: user != null,
+        hasCredential: userCredential != null,
+      })
+      if (action === 'stay') {
         return undefined
+      }
+      if (action === 'previous-page') {
+        return getRedirectPath() ?? undefined
       }
 
       return await resolveAuthSuccessNavigation(to, userCredential, history.state?.isNewUser ?? false)

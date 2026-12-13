@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import GuestCartEvent from '@/components/cart/GuestCartEvent.vue'
+import GuestCartSignup from '@/components/cart/GuestCartSignup.vue'
 import { getLogin } from '@/router/utils'
 import { useGuestCartStore } from '@/stores/guestCart'
 import type { GuestCartItem } from '@/utils/guestCart'
@@ -32,6 +33,9 @@ const itemsByEvent = computed(() => {
           @remove="guestCartStore.remove"
           @unavailable="guestCartStore.removeEvent(eventId)"
         />
+      </v-col>
+      <v-col cols="12" md="8" sm="8">
+        <GuestCartSignup />
       </v-col>
     </template>
   </v-row>
