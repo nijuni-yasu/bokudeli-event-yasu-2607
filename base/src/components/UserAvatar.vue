@@ -8,6 +8,7 @@ import {
   resolveUserAvatarThumbnailSize,
   type Sizes,
 } from '@shokujii/common/utils/buildThumbnailsLinks.js'
+import { AVATAR_PRESET_PROTOCOL } from '@shokujii/common/utils/temporaryProfile.js'
 import { FIREBASE_STORAGE_BASE_URL } from '@shokujii/base/firebase.js'
 import { useUserImageCacheStore } from '@shokujii/base/stores/userImageCache.js'
 
@@ -18,6 +19,8 @@ const props = defineProps<{
   user: User | string | null
   size?: number
   thumbnailSize?: Sizes
+  /** 仮の画像を配信する user アプリの origin。画像のファイルを持たないアプリ（partner 等）でだけ渡す */
+  presetOrigin?: string
 }>()
 
 const avatarElement = ref<VAvatar>()
@@ -41,7 +44,12 @@ const avatar = computed(() => {
     new URL(props.user.user_image_url),
     FIREBASE_STORAGE_BASE_URL,
     cacheBuster,
+    props.presetOrigin,
   )
+  // 一覧に無い仮の画像は URL として読めないので、再取得を試みずに既定のアイコンを出す
+  if (thumbnails == null && props.user.user_image_url.startsWith(AVATAR_PRESET_PROTOCOL)) {
+    return defaultAvatar
+  }
   return thumbnails?.[resolveUserAvatarThumbnailSize(size.value, props.thumbnailSize)] ?? props.user.user_image_url
 })
 

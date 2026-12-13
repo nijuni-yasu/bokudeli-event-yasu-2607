@@ -8,8 +8,8 @@ import { useCurrentUserStore } from '@shokujii/base/stores/currentUser'
 import {
   getHomePath,
   getLogin,
+  getProfile,
   getRegister,
-  getRegisterComplete,
   getUnauthenticatedEntry,
   parsePassCodeMode,
 } from '@/router/utils'
@@ -207,7 +207,7 @@ const submit = async (passCodeInput: string) => {
       const { token } = result.data
       await signInWithCustomToken(getAuth(), token)
       setLastLoginProvider('custom')
-      await router.push(getRegisterComplete(true))
+      await router.push(getProfile(true))
     } else {
       const result = await confirmEmailLogin({ email, passCode: passCodeInput })
       const { token } = result.data

@@ -5,7 +5,10 @@ import sharp, { type Region, type ResizeOptions } from 'sharp'
 import type { EventMemberOrder } from '@shokujii/common/schemas/EventMemberOrder.js'
 import { sortEventMemberOrdersForPartnerDetail } from '@shokujii/common/utils/eventMemberOrderSort.js'
 import { formatNamesPrintMenuLabel, formatNamesPrintUserName } from '@shokujii/common/utils/menuOption.js'
+import { buildAvatarPresetLinks } from '@shokujii/common/utils/buildThumbnailsLinks.js'
+import { parseAvatarPresetKey } from '@shokujii/common/utils/temporaryProfile.js'
 import { createModuleLogger } from './logger.js'
+import { getEventSiteOrigin } from './urls.js'
 import type { ShokujiiUser } from '../stores/user.js'
 
 /** PDF 用プロフィール画像の一辺（px） */
@@ -103,6 +106,12 @@ const resizeAndCropImage = async (imageBuffer: Buffer, targetWidth: number, targ
   }
 }
 
+/** 仮の画像（`preset:`）は user アプリが配信する絶対 URL に直す。それ以外の値はそのまま返す */
+const toFetchablePhotoUrl = (url: string | undefined): string | undefined => {
+  const presetKey = parseAvatarPresetKey(url)
+  return presetKey == null ? url : buildAvatarPresetLinks(presetKey, getEventSiteOrigin()).large
+}
+
 const resolvePhotoUrl = async (url: string | undefined): Promise<string> => {
   if (url != null && typeof url === 'string' && url.startsWith('gs://')) {
     const imageBuffer = await downloadImageFromGcs(url)
@@ -120,6 +129,10 @@ const resolvePhotoUrl = async (url: string | undefined): Promise<string> => {
     const response = await fetch(url)
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`)
+    }
+    // user アプリの Hosting は、無いファイルにも index.html を 200 で返す。画像として PDF に埋め込まない
+    if (response.headers.get('content-type')?.startsWith('text/html')) {
+      throw new Error('Not an image: text/html')
     }
     const arrayBuffer = await response.arrayBuffer()
     const photoBuffer = Buffer.from(arrayBuffer)
@@ -160,7 +173,7 @@ export const buildValidNameRows = async (
       const name = formatNamesPrintUserName(user?.user_name ?? '')
       const menu = row.menuName
       const photoUrl = user?.user_image_url
-      const photo = await resolvePhotoUrl(photoUrl !== '' ? photoUrl : undefined)
+      const photo = await resolvePhotoUrl(toFetchablePhotoUrl(photoUrl !== '' ? photoUrl : undefined))
       return { name, menu, photo }
     }),
   )

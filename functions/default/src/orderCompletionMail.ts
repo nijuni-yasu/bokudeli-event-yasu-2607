@@ -2,7 +2,13 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { DEFAULT_FROM, getCommunityEmailsForEvent, NEW_EVENT_NOTIFICATION_ASM_GROUP_ID } from './utils/mail.js'
 import * as sgMail from './utils/sendgrid.js'
 import { sendDynamicTemplateWithPersonalizations } from './utils/sendgridBulk.js'
-import { getEventUrlForEvent, getUserUrl, FIREBASE_STORAGE_BASE_URL, convertStoragePathToURL } from './utils/urls.js'
+import {
+  getEventSiteOrigin,
+  getEventUrlForEvent,
+  getUserUrl,
+  FIREBASE_STORAGE_BASE_URL,
+  convertStoragePathToURL,
+} from './utils/urls.js'
 import { getEventCoverStoragePath } from '@shokujii/common/utils/storagePaths.js'
 import { convertToDateWeekdayShort, convertToDuration } from '@shokujii/common/utils/datetime.js'
 import { getUser, getUserPersonalInformation } from './stores/user.js'
@@ -93,7 +99,13 @@ async function sendOrderCompletionMailToOrganizers(event: ShokujiiEvent, userId:
   const emails = await getCommunityEmailsForEvent(event)
 
   // メール上のアバター表示用に large（500px）を使う（medium は 100px で粗く見える）
-  const userImageUrl = getUserImageUrl(userData.user_id, userData.user_image_url, 'large', FIREBASE_STORAGE_BASE_URL)
+  const userImageUrl = getUserImageUrl(
+    userData.user_id,
+    userData.user_image_url,
+    'large',
+    FIREBASE_STORAGE_BASE_URL,
+    getEventSiteOrigin(),
+  )
   const event_url = await getEventUrlForEvent(event)
 
   const dynamicTemplateData = {

@@ -713,6 +713,9 @@ export default {
   },
   profile: {
     choice_profile_image: 'プロフィール画像を選択してください。',
+    temporary_profile_description: '仮の名前と画像を用意しました。\nあとからいつでも変えられます。',
+    shuffle_temporary_profile: '別の名前と画像にする',
+    fail_shuffle_temporary_profile: '名前と画像を変更できませんでした。',
     fail_image_upload: '画像のアップロードに失敗しました。',
     profile_settings: 'プロフィール設定',
     social_link: 'ソーシャルリンク',
@@ -726,6 +729,7 @@ export default {
     user_sns_website: 'WEBサイト',
     user_description: '自己紹介文',
     change_settings: '設定を変更する',
+    start_with_profile: 'この内容で始める',
     update_profile: 'プロフィールを変更しました。',
     email: 'メールアドレス',
     email_description: 'ログインや通知に使用するメールアドレスを設定してください。',

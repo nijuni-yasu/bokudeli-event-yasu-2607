@@ -60,11 +60,8 @@ vi.mock('./utils/urls.js', () => ({
   convertStoragePathToURL: (path: string) => `https://storage.example/${path}`,
   getEventUrlForEvent: async () => 'https://example.com/event',
   getUserUrl: () => 'https://example.com/user',
+  getEventSiteOrigin: () => 'https://example.com',
   FIREBASE_STORAGE_BASE_URL: 'https://storage.example/',
-}))
-
-vi.mock('@shokujii/common/utils/buildThumbnailsLinks.js', () => ({
-  getUserImageUrl: () => 'https://example.com/avatar.png',
 }))
 
 vi.mock('./utils/logger.js', () => ({
@@ -205,6 +202,24 @@ describe('sendOrderCompletionMails', () => {
       )
     },
   )
+
+  it.each([
+    ['preset:hamburger', 'https://example.com/avatar-presets/hamburger.png'],
+    ['preset:unknown', ''],
+    [
+      'gs://bucket/users/user1/avatar',
+      'https://storage.example/b/bucket/o/users%2Fuser1%2Favatar_thumb_large?alt=media',
+    ],
+  ])('主催者向けメールの画像は %s を %s にする', async (userImageUrl, expected) => {
+    getUserMock.mockResolvedValue({ user_id: 'user1', user_name: 'User', user_image_url: userImageUrl })
+
+    await sendOrderCompletionMails(createMockEvent(), 'user1')
+
+    const organizerCall = sendDynamicTemplateWithPersonalizationsMock.mock.calls.find(
+      (call) => call[2]?.feature === 'orderCompletionOrganizers',
+    )
+    expect(organizerCall?.[1][0].dynamicTemplateData.user_image_url).toBe(expected)
+  })
 
   it('エンプライベント内の PF uid でも #6 はイベント単位でスキップする', async () => {
     const event = createMockEvent({ enterprise_id: 'ent-a' })
