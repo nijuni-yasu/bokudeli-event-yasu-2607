@@ -17,6 +17,7 @@ import {
   UpdateProfileFromProvidersRequest,
   UpdateProfileFromProvidersResponse,
 } from '@shokujii/common/apis/user.js'
+import { pickAvatarPreset } from '@shokujii/common/utils/avatarPreset.js'
 import { getUserImageStoragePath } from '@shokujii/common/utils/storagePaths.js'
 import { fetchFacebookImage, fetchTwitterImage } from '@shokujii/common/utils/user.js'
 import { fetchGoogleProfileImage, isGoogleProfileImageUrl } from '@shokujii/common/utils/googleProfileImage.js'
@@ -25,7 +26,6 @@ import { savePassCode, ShokujiiPassCode, getValidPassCodeFromEmail, deletePassCo
 import { send } from './utils/sendgrid.js'
 import { DEFAULT_FROM } from './utils/mail.js'
 import { createModuleLogger } from './utils/logger.js'
-import { resolveTemporaryProfile } from './utils/temporaryProfile.js'
 import { deliverUserPassCodeForLogin } from './utils/verificationTestOutbox.js'
 import { STORAGE_CACHE_CONTROL_PUBLIC_SHORT } from '@shokujii/common/constants/storageCacheControl.js'
 
@@ -143,10 +143,11 @@ export const confirmEmailRegistration = onCall<
   }
   const uid = user.uid
   try {
+    // 名前は登録後のプロフィール編集で本人に入力してもらう（#2598）
     await saveUser(
       new ShokujiiUser(uid, {
         user_email: email,
-        ...resolveTemporaryProfile({ isNewUser: true }),
+        user_image_url: pickAvatarPreset(),
       }),
     )
     await deletePassCode(passCodeDocument.id)
@@ -273,7 +274,7 @@ export const updateProfileFromProviders = onCall<
   const providerData = (await getAuth().getUser(uid)).providerData
   for (const provider of providerData) {
     user.user_email = user.user_email || provider.email
-    user.user_name = user.user_name || provider.displayName
+    user.user_name = user.user_name || provider.displayName || ''
     user.user_image_url = user.user_image_url || provider.photoURL || ''
   }
   const description = additionalInfo?.user_description
@@ -326,16 +327,11 @@ export const updateProfileFromProviders = onCall<
     }
   }
 
-  // SNS の値で埋まらなかった名前と画像は、新規ユーザーに限り仮のもので埋める。
+  // SNS の画像が無ければ、新規ユーザーに限り仮の画像を入れる。
   // この関数はログインのたびに呼ばれるので、既存ユーザーには入れない（#2586）
-  Object.assign(
-    user,
-    resolveTemporaryProfile({
-      isNewUser: isNewFirestoreUser,
-      userName: user.user_name,
-      userImageUrl: user.user_image_url,
-    }),
-  )
+  if (isNewFirestoreUser && !user.user_image_url) {
+    user.user_image_url = pickAvatarPreset()
+  }
 
   // 新規ユーザーの場合は空オブジェクトとの比較になるので必ず保存、
   // 既存ユーザーの場合は差分がある場合のみ保存

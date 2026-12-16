@@ -6,7 +6,7 @@ import type { EventMemberOrder } from '@shokujii/common/schemas/EventMemberOrder
 import { sortEventMemberOrdersForPartnerDetail } from '@shokujii/common/utils/eventMemberOrderSort.js'
 import { formatNamesPrintMenuLabel, formatNamesPrintUserName } from '@shokujii/common/utils/menuOption.js'
 import { buildAvatarPresetLinks } from '@shokujii/common/utils/buildThumbnailsLinks.js'
-import { parseAvatarPresetKey } from '@shokujii/common/utils/temporaryProfile.js'
+import { parseAvatarPresetKey } from '@shokujii/common/utils/avatarPreset.js'
 import { createModuleLogger } from './logger.js'
 import { getEventSiteOrigin } from './urls.js'
 import type { ShokujiiUser } from '../stores/user.js'
