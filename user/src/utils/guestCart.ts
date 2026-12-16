@@ -1,5 +1,6 @@
-import { NO_ORDER_PARTICIPATION_MENU_ID } from '@shokujii/common/schemas/EventItemType.js'
+import { NO_ORDER_PARTICIPATION_MENU_ID, type EventItemTypeType } from '@shokujii/common/schemas/EventItemType.js'
 import type { AddToCartRequest } from '@shokujii/common/apis/order.js'
+import type { CommunityBillSettingsType, EventPaymentType } from '@shokujii/common/schemas/Event.js'
 import type { CartSelectedItemType } from '@shokujii/common/schemas/menuOption.js'
 import {
   formatOrderMenuDisplayName,
@@ -7,6 +8,9 @@ import {
   type ResolveEventMenuCartOrderInput,
 } from '@shokujii/common/utils/menuOption.js'
 import { NO_ORDER_PARTICIPATION_BLOCKED_PARTNER_IN_CART_MESSAGE } from '@shokujii/common/utils/noOrderParticipationMessages.js'
+import { isPartnerSuppliedItem } from '@shokujii/common/utils/eventItemType.js'
+import { computePaymentCommunityBillOffAmount } from '@shokujii/common/utils/paymentCommunityBillOffAmount.js'
+import { previewUserPaymentFee } from '@shokujii/common/utils/paymentUserFee.js'
 
 /**
  * 未ログインの人がカートに追加した内容を、登録・ログインまでブラウザに控える（#1716）。
@@ -33,7 +37,13 @@ export type GuestCartItem = {
 
 export type GuestCartItemInput = Omit<GuestCartItem, 'id' | 'added_at' | 'attempted_at'>
 
-type EventMenuForCart = ResolveEventMenuCartOrderInput['eventMenu']
+type EventMenuForCart = ResolveEventMenuCartOrderInput['eventMenu'] & { item_type?: EventItemTypeType }
+
+/** 金額の計算に使う、イベントの支払いの設定 */
+export type GuestCartEventPayment = {
+  event_payment: EventPaymentType
+  community_bill_settings?: CommunityBillSettingsType
+}
 
 /** カート追加の依頼を、控える形に直す。オプションの選択が正しくないときは throw する */
 export const toGuestCartItemInputs = (
@@ -170,10 +180,34 @@ export type GuestCartLine = {
   count: number
   unitPrice: number
   totalPrice: number
+  /** 主催者が負担する額（数量分）。おごりのないイベントは 0 */
+  discount: number
+}
+
+/**
+ * 1個あたりの主催者の負担額。ログイン後にカートへ入れるとき（addToCart）と同じく、お店のメニューだけに付ける。
+ * 設定が読めないおごりのイベントは、0 として扱う（金額はログイン後のカート画面で確定する）。
+ */
+const computeUnitDiscount = (
+  unitPrice: number,
+  itemType: EventItemTypeType | undefined,
+  payment: GuestCartEventPayment | undefined,
+): number => {
+  if (payment == null || !isPartnerSuppliedItem(itemType)) {
+    return 0
+  }
+  if (payment.event_payment === 'community_bill' && payment.community_bill_settings == null) {
+    return 0
+  }
+  return computePaymentCommunityBillOffAmount(payment.event_payment, payment.community_bill_settings, unitPrice) ?? 0
 }
 
 /** 表示する1行を作る。今のメニューから計算できない行は、控えた名前と価格を出す */
-export const buildGuestCartLine = (item: GuestCartItem, eventMenu: EventMenuForCart | undefined): GuestCartLine => {
+export const buildGuestCartLine = (
+  item: GuestCartItem,
+  eventMenu: EventMenuForCart | undefined,
+  payment?: GuestCartEventPayment,
+): GuestCartLine => {
   const resolved =
     eventMenu != null ? resolveEventMenuCartOrder({ eventMenu, selectedItems: item.selected_items }) : null
   const unitPrice = resolved?.ok === true ? resolved.menu_price : item.presented_menu_price
@@ -186,5 +220,37 @@ export const buildGuestCartLine = (item: GuestCartItem, eventMenu: EventMenuForC
     count: item.count,
     unitPrice,
     totalPrice: unitPrice * item.count,
+    discount: computeUnitDiscount(unitPrice, eventMenu?.item_type, payment) * item.count,
   }
 }
+
+export type GuestCartEventTotals = {
+  /** 割引を引いたあとの、メニューの合計 */
+  subtotal: number
+  /** システム利用料。かからないときは 0 */
+  fee: number
+  total: number
+}
+
+/**
+ * イベント1件分の合計。ログイン後のカート画面と同じ計算にする。
+ * 企業の補助は、ログインした人によって決まるので、登録前は計算しない（利用料も出さない）。
+ */
+export const summarizeGuestCartEvent = (
+  lines: readonly GuestCartLine[],
+  payment: GuestCartEventPayment | undefined,
+): GuestCartEventTotals => {
+  const subtotal = lines.reduce((sum, line) => sum + line.totalPrice - line.discount, 0)
+  const fee =
+    payment == null || payment.event_payment === 'enterprise_subsidy'
+      ? 0
+      : previewUserPaymentFee(payment.event_payment, subtotal, payment.community_bill_settings)
+  return { subtotal, fee, total: subtotal + fee }
+}
+
+/** 注文に進むか、参加に進むか。ボタンとダイアログの文言を分ける */
+export type GuestCartPurpose = 'order' | 'participation'
+
+/** 「食事は持参する」だけのイベント。注文ではなく参加の申し込みになる */
+export const isNoOrderParticipationOnly = (items: readonly Pick<GuestCartItem, 'menu_id'>[]): boolean =>
+  items.length > 0 && items.every((item) => item.menu_id === NO_ORDER_PARTICIPATION_MENU_ID)

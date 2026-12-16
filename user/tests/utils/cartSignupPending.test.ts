@@ -33,6 +33,12 @@ describe('cartSignupPending', () => {
     expect(readCartSignupPending(SENT_AT + HOUR - 1)).toEqual(pending)
   })
 
+  it('閉じたことも読み戻せる', () => {
+    writeCartSignupPending({ ...pending, dismissed: true })
+
+    expect(readCartSignupPending(SENT_AT)).toEqual({ ...pending, dismissed: true })
+  })
+
   it('送信から1時間を過ぎたら、使わずに消す', () => {
     writeCartSignupPending(pending)
 
@@ -46,6 +52,7 @@ describe('cartSignupPending', () => {
     ['メールアドレスが空', JSON.stringify({ ...pending, email: '' })],
     ['知らないモード', JSON.stringify({ ...pending, mode: 'change' })],
     ['送信時刻が無い', JSON.stringify({ email: 'a@example.com', mode: 'login' })],
+    ['閉じたかどうかが真偽値でない', JSON.stringify({ ...pending, dismissed: 'yes' })],
   ])('形の合わない値は捨てて消す（%s）', (_, raw) => {
     storage.set(CART_SIGNUP_PENDING_STORAGE_KEY, raw)
 

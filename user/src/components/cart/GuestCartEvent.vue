@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mdiTrashCan } from '@mdi/js'
+import PaymentFeeNoteButton from '@shokujii/base/components/PaymentFeeNoteButton.vue'
 import { priceString } from '@shokujii/base/schemes/converter'
 import { useEventStore } from '@shokujii/base/stores/event.js'
 import { convertStoragePathToURL } from '@shokujii/base/utils/storage.js'
@@ -7,7 +8,13 @@ import { convertToDatetimeWeekdayShort, convertToTimeString } from '@shokujii/co
 import { isWithinOrderDeadline } from '@shokujii/common/utils/orderDeadline.js'
 import { getEventCoverStoragePath } from '@shokujii/common/utils/storagePaths.js'
 import { getEventPath } from '@/router/utils'
-import { buildGuestCartLine, type GuestCartItem } from '@/utils/guestCart'
+import {
+  buildGuestCartLine,
+  isNoOrderParticipationOnly,
+  summarizeGuestCartEvent,
+  type GuestCartItem,
+  type GuestCartPurpose,
+} from '@/utils/guestCart'
 
 /** 登録前のカート画面の、イベント1件分（#1716） */
 const props = defineProps<{
@@ -19,6 +26,8 @@ const emit = defineEmits<{
   remove: [itemId: string]
   /** 注文期限を過ぎた、中止された、または見つからないイベント。注文できないので控えから消してもらう */
   unavailable: []
+  /** 注文（または参加）に進むボタンを押した。ログインのダイアログを開いてもらう */
+  proceed: [purpose: GuestCartPurpose]
 }>()
 
 const { t: $t } = useI18n()
@@ -52,11 +61,15 @@ const lines = computed(() =>
     buildGuestCartLine(
       item,
       eventStore.menus?.find((menu) => menu.menu_id === item.menu_id),
+      eventStore.event ?? undefined,
     ),
   ),
 )
 
-const subtotal = computed(() => lines.value.reduce((sum, line) => sum + line.totalPrice, 0))
+// ログイン後のカート画面と同じ項目と計算で出す（おごり、システム利用料、合計）
+const totals = computed(() => summarizeGuestCartEvent(lines.value, eventStore.event ?? undefined))
+
+const purpose = computed<GuestCartPurpose>(() => (isNoOrderParticipationOnly(props.items) ? 'participation' : 'order'))
 </script>
 
 <template>
@@ -96,6 +109,9 @@ const subtotal = computed(() => lines.value.reduce((sum, line) => sum + line.tot
         <div class="guest-cart-line__menu">
           <div class="text-body-1">{{ line.name }}</div>
           <div class="text-body-2 text-medium-emphasis">¥{{ priceString(line.unitPrice) }} × {{ line.count }}</div>
+          <div v-if="line.discount > 0" class="text-body-2 text-medium-emphasis">
+            {{ $t('cart.off_amount') }} -¥{{ priceString(line.discount) }}
+          </div>
         </div>
         <div class="text-body-1 text-no-wrap">¥{{ priceString(line.totalPrice) }}</div>
         <v-btn
@@ -108,11 +124,33 @@ const subtotal = computed(() => lines.value.reduce((sum, line) => sum + line.tot
       </li>
     </ul>
     <v-divider />
-    <div class="d-flex justify-end align-baseline ga-3 mt-4">
-      <span class="text-body-1">{{ $t('cart.subtotal') }}</span>
-      <span class="text-h4 font-weight-bold">¥{{ priceString(subtotal) }}</span>
-    </div>
-    <p class="mt-1 mb-0 text-end text-body-2 text-medium-emphasis">{{ $t('guest_cart.discount_note') }}</p>
+    <dl v-if="eventStore.event != null" class="guest-cart-totals mt-4">
+      <template v-if="totals.fee > 0">
+        <dt>{{ $t('cart.subtotal') }}</dt>
+        <dd>¥{{ priceString(totals.subtotal) }}</dd>
+        <dt class="d-inline-flex align-center justify-end ga-1">
+          {{ $t('cart.payment_fee') }}
+          <PaymentFeeNoteButton :note="$t('cart.payment_fee_note')" />
+        </dt>
+        <dd>¥{{ priceString(totals.fee) }}</dd>
+        <dt class="guest-cart-totals__total">{{ $t('cart.grand_total') }}</dt>
+        <dd class="guest-cart-totals__total text-h4 font-weight-bold">¥{{ priceString(totals.total) }}</dd>
+      </template>
+      <template v-else>
+        <dt class="guest-cart-totals__total">{{ $t('cart.total') }}</dt>
+        <dd class="guest-cart-totals__total text-h4 font-weight-bold">¥{{ priceString(totals.total) }}</dd>
+      </template>
+    </dl>
+    <v-btn
+      class="mt-6"
+      color="primary"
+      size="large"
+      block
+      :disabled="eventStore.event == null"
+      @click="emit('proceed', purpose)"
+    >
+      {{ purpose === 'participation' ? $t('guest_cart.proceed_participation') : $t('guest_cart.proceed_order') }}
+    </v-btn>
   </v-card>
 </template>
 
@@ -125,6 +163,27 @@ const subtotal = computed(() => lines.value.reduce((sum, line) => sum + line.tot
   dt {
     color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
   }
+}
+
+.guest-cart-totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin: 0;
+
+  dt {
+    text-align: end;
+  }
+
+  dd {
+    margin: 0;
+    text-align: end;
+  }
+}
+
+.guest-cart-totals__total {
+  margin-top: 4px;
 }
 
 .guest-cart-lines {

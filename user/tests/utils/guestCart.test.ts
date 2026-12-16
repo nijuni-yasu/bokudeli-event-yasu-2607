@@ -3,6 +3,8 @@ import { NO_ORDER_PARTICIPATION_MENU_ID } from '@shokujii/common/schemas/EventIt
 import { NO_ORDER_PARTICIPATION_BLOCKED_PARTNER_IN_CART_MESSAGE } from '@shokujii/common/utils/noOrderParticipationMessages.js'
 import {
   addGuestCartItem,
+  isNoOrderParticipationOnly,
+  summarizeGuestCartEvent,
   buildGuestCartLine,
   countGuestCartItems,
   GUEST_CART_STORAGE_KEY,
@@ -205,7 +207,31 @@ describe('buildGuestCartLine', () => {
       count: 2,
       unitPrice: 1300,
       totalPrice: 2600,
+      discount: 0,
     })
+  })
+
+  it.each([
+    ['全額おごり', { type: 'free' as const }, 2400],
+    ['金額指定おごり', { type: 'discount' as const, off_amount: 500 }, 1000],
+    ['金額指定おごりが価格より大きい', { type: 'discount' as const, off_amount: 2000 }, 2400],
+  ])('%s は、1個あたりの割引に数量を掛ける', (_, settings, discount) => {
+    const payment = { event_payment: 'community_bill' as const, community_bill_settings: settings }
+
+    expect(buildGuestCartLine(row, menu, payment).discount).toBe(discount)
+  })
+
+  it('主催者のメニューには、おごりを付けない', () => {
+    const payment = { event_payment: 'community_bill' as const, community_bill_settings: { type: 'free' as const } }
+
+    expect(buildGuestCartLine(row, { ...menu, item_type: 'organizer_menu' }, payment).discount).toBe(0)
+  })
+
+  it.each([
+    ['事前決済', { event_payment: 'user_advance' as const }],
+    ['おごりの設定が読めない', { event_payment: 'community_bill' as const }],
+  ])('%s のときは割引しない', (_, payment) => {
+    expect(buildGuestCartLine(row, menu, payment).discount).toBe(0)
   })
 
   it.each([
@@ -218,4 +244,52 @@ describe('buildGuestCartLine', () => {
       totalPrice: 2400,
     })
   })
+})
+
+describe('summarizeGuestCartEvent', () => {
+  const line = (totalPrice: number, discount = 0) => ({
+    id: 'row',
+    name: 'カレー',
+    count: 1,
+    unitPrice: totalPrice,
+    totalPrice,
+    discount,
+  })
+
+  it('事前決済は、メニューの合計にシステム利用料を足す', () => {
+    expect(summarizeGuestCartEvent([line(800), line(400)], { event_payment: 'user_advance' })).toEqual({
+      subtotal: 1200,
+      fee: 110,
+      total: 1310,
+    })
+  })
+
+  it('金額指定おごりは、割引を引いた残りに利用料を足す', () => {
+    const payment = {
+      event_payment: 'community_bill' as const,
+      community_bill_settings: { type: 'discount' as const, off_amount: 500 },
+    }
+
+    expect(summarizeGuestCartEvent([line(800, 500)], payment)).toEqual({ subtotal: 300, fee: 110, total: 410 })
+  })
+
+  it('全額おごりで払う額が無いときは、利用料がかからない', () => {
+    const payment = { event_payment: 'community_bill' as const, community_bill_settings: { type: 'free' as const } }
+
+    expect(summarizeGuestCartEvent([line(800, 800)], payment)).toEqual({ subtotal: 0, fee: 0, total: 0 })
+  })
+
+  it.each([
+    ['当日払い', { event_payment: 'user_on_day' as const }],
+    ['企業の補助', { event_payment: 'enterprise_subsidy' as const }],
+    ['イベントを読み込む前', undefined],
+  ])('%s は利用料を出さない', (_, payment) => {
+    expect(summarizeGuestCartEvent([line(800)], payment)).toEqual({ subtotal: 800, fee: 0, total: 800 })
+  })
+})
+
+it('isNoOrderParticipationOnly は「食事は持参する」だけのときに true', () => {
+  expect(isNoOrderParticipationOnly([{ menu_id: NO_ORDER_PARTICIPATION_MENU_ID }])).toBe(true)
+  expect(isNoOrderParticipationOnly([{ menu_id: NO_ORDER_PARTICIPATION_MENU_ID }, { menu_id: 'menu-1' }])).toBe(false)
+  expect(isNoOrderParticipationOnly([])).toBe(false)
 })
