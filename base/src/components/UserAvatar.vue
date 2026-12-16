@@ -8,7 +8,7 @@ import {
   resolveUserAvatarThumbnailSize,
   type Sizes,
 } from '@shokujii/common/utils/buildThumbnailsLinks.js'
-import { AVATAR_PRESET_PROTOCOL } from '@shokujii/common/utils/temporaryProfile.js'
+import { AVATAR_PRESET_PROTOCOL } from '@shokujii/common/utils/avatarPreset.js'
 import { FIREBASE_STORAGE_BASE_URL } from '@shokujii/base/firebase.js'
 import { useUserImageCacheStore } from '@shokujii/base/stores/userImageCache.js'
 
