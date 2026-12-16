@@ -3,7 +3,9 @@ import type { AddToCartRequest } from '@shokujii/common/apis/order.js'
 import type { CommunityBillSettingsType, EventPaymentType } from '@shokujii/common/schemas/Event.js'
 import type { CartSelectedItemType } from '@shokujii/common/schemas/menuOption.js'
 import {
+  buildMenuPriceLines,
   formatOrderMenuDisplayName,
+  type MenuPriceLine,
   resolveEventMenuCartOrder,
   type ResolveEventMenuCartOrderInput,
 } from '@shokujii/common/utils/menuOption.js'
@@ -37,7 +39,10 @@ export type GuestCartItem = {
 
 export type GuestCartItemInput = Omit<GuestCartItem, 'id' | 'added_at' | 'attempted_at'>
 
-type EventMenuForCart = ResolveEventMenuCartOrderInput['eventMenu'] & { item_type?: EventItemTypeType }
+type EventMenuForCart = ResolveEventMenuCartOrderInput['eventMenu'] & {
+  item_type?: EventItemTypeType
+  is_sold_out?: boolean
+}
 
 /** 金額の計算に使う、イベントの支払いの設定 */
 export type GuestCartEventPayment = {
@@ -171,17 +176,25 @@ export const addGuestCartItem = (
   return rest.map((item) => (item.id === same.id ? { ...item, count: item.count + input.count } : item))
 }
 
+/** 1行の数量を変える。1より少なくはしない（消すときは行ごと消す） */
+export const changeGuestCartItemCount = (items: readonly GuestCartItem[], id: string, count: number): GuestCartItem[] =>
+  items.map((item) => (item.id === id ? { ...item, count: Math.max(1, count) } : item))
+
 export const countGuestCartItems = (items: readonly GuestCartItem[]): number =>
   items.reduce((sum, item) => sum + item.count, 0)
 
 export type GuestCartLine = {
   id: string
+  menuId: string
   name: string
+  /** オプションを選んだときの内訳。選んでいないときと、今のメニューから計算できないときは空 */
+  priceLines: MenuPriceLine[]
   count: number
   unitPrice: number
   totalPrice: number
   /** 主催者が負担する額（数量分）。おごりのないイベントは 0 */
   discount: number
+  isSoldOut: boolean
 }
 
 /**
@@ -213,14 +226,20 @@ export const buildGuestCartLine = (
   const unitPrice = resolved?.ok === true ? resolved.menu_price : item.presented_menu_price
   return {
     id: item.id,
+    menuId: item.menu_id,
     name:
       eventMenu != null && resolved?.ok === true
         ? formatOrderMenuDisplayName(eventMenu.menu_name, resolved.selected_options)
         : item.menu_name,
+    priceLines:
+      eventMenu != null && resolved?.ok === true
+        ? buildMenuPriceLines(eventMenu.menu_name, resolved.menu_price, resolved.selected_options)
+        : [],
     count: item.count,
     unitPrice,
     totalPrice: unitPrice * item.count,
     discount: computeUnitDiscount(unitPrice, eventMenu?.item_type, payment) * item.count,
+    isSoldOut: eventMenu?.is_sold_out === true,
   }
 }
 

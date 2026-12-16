@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { mdiTrashCan } from '@mdi/js'
-import PaymentFeeNoteButton from '@shokujii/base/components/PaymentFeeNoteButton.vue'
-import { priceString } from '@shokujii/base/schemes/converter'
-import { useEventStore } from '@shokujii/base/stores/event.js'
-import { convertStoragePathToURL } from '@shokujii/base/utils/storage.js'
-import { convertToDatetimeWeekdayShort, convertToTimeString } from '@shokujii/common/utils/datetime.js'
+import { NO_ORDER_PARTICIPATION_MENU_ID } from '@shokujii/common/schemas/EventItemType.js'
 import { isWithinOrderDeadline } from '@shokujii/common/utils/orderDeadline.js'
-import { getEventCoverStoragePath } from '@shokujii/common/utils/storagePaths.js'
-import { getEventPath } from '@/router/utils'
+import CartEventInfo from '@shokujii/base/components/cart/CartEventInfo.vue'
+import CartOrderActions from '@shokujii/base/components/cart/CartOrderActions.vue'
+import CartOrderMenuTable from '@shokujii/base/components/cart/CartOrderMenuTable.vue'
+import CartOrderTotals from '@shokujii/base/components/cart/CartOrderTotals.vue'
+import ConfirmDialog from '@shokujii/base/components/ConfirmDialog.vue'
+import { useEventStore } from '@shokujii/base/stores/event.js'
+import type { CartOrderMenuRow } from '@shokujii/base/types/cartOrderMenu.js'
+import { getCommunityPath, getEventPath } from '@/router/utils'
 import {
   buildGuestCartLine,
   isNoOrderParticipationOnly,
@@ -16,7 +17,10 @@ import {
   type GuestCartPurpose,
 } from '@/utils/guestCart'
 
-/** 登録前のカート画面の、イベント1件分（#1716） */
+/**
+ * 登録前のカート画面の、イベント1件分（#1716）。
+ * 見た目はログイン後のカート画面と同じ部品で出し、ボタンの文言だけを変える（#2589）。
+ */
 const props = defineProps<{
   eventId: string
   items: GuestCartItem[]
@@ -24,6 +28,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   remove: [itemId: string]
+  'change-count': [itemId: string, count: number]
   /** 注文期限を過ぎた、中止された、または見つからないイベント。注文できないので控えから消してもらう */
   unavailable: []
   /** 注文（または参加）に進むボタンを押した。ログインのダイアログを開いてもらう */
@@ -31,6 +36,7 @@ const emit = defineEmits<{
 }>()
 
 const { t: $t } = useI18n()
+const router = useRouter()
 const eventStore = useEventStore(props.eventId)
 
 // イベントページから来たとき、そのページが閉じる際に購読を止めるため張り直す
@@ -66,140 +72,86 @@ const lines = computed(() =>
   ),
 )
 
-// ログイン後のカート画面と同じ項目と計算で出す（おごり、システム利用料、合計）
+const rows = computed<CartOrderMenuRow[]>(() =>
+  lines.value.map((line) => ({
+    key: line.id,
+    name: line.name,
+    priceLines: line.priceLines,
+    count: line.count,
+    menuPrice: line.unitPrice,
+    totalDiscount: line.discount,
+    isNoOrderParticipation: line.menuId === NO_ORDER_PARTICIPATION_MENU_ID,
+    removable: true,
+    isSoldOut: line.isSoldOut,
+    // 数量の上限は、ログイン後にカートへ入れるときにサーバーが確かめる
+    limitRemaining: null,
+    canIncrement: !line.isSoldOut,
+    isUpdating: false,
+  })),
+)
+
+const showOffAmount = computed(
+  () => eventStore.event?.event_payment === 'community_bill' && eventStore.event.community_bill_settings != null,
+)
+
+// ログイン後のカート画面と同じ計算で出す（おごり、システム利用料、合計）
 const totals = computed(() => summarizeGuestCartEvent(lines.value, eventStore.event ?? undefined))
 
 const purpose = computed<GuestCartPurpose>(() => (isNoOrderParticipationOnly(props.items) ? 'participation' : 'order'))
+
+const changeCount = (itemId: string, diff: number): void => {
+  const line = lines.value.find((target) => target.id === itemId)
+  if (line != null) {
+    emit('change-count', itemId, line.count + diff)
+  }
+}
+
+const removingItemId = ref<string | null>(null)
+const isRemoveConfirmOpen = computed({
+  get: () => removingItemId.value != null,
+  set: (open) => {
+    if (!open) {
+      removingItemId.value = null
+    }
+  },
+})
+
+const confirmRemove = (): void => {
+  if (removingItemId.value != null) {
+    emit('remove', removingItemId.value)
+  }
+}
 </script>
 
 <template>
-  <v-card v-if="!isUnavailable" class="pa-4 pa-sm-8">
+  <v-card v-if="!isUnavailable" class="pa-0 pa-md-10 ma-0 ma-md-5">
     <div v-if="eventStore.event == null" class="d-flex justify-center py-8">
       <v-progress-circular indeterminate color="primary" />
     </div>
     <template v-else>
-      <v-img
-        class="rounded mb-4"
-        cover
-        aspect-ratio="1.91"
-        :src="
-          convertStoragePathToURL(getEventCoverStoragePath(eventStore.event.community_id, eventStore.event.event_id))
-        "
+      <CartEventInfo
+        :event="eventStore.event"
+        :community-path="getCommunityPath(eventStore.event.community_account)"
+        :event-path="getEventPath(eventStore.event.community_account, eventStore.event.event_id)"
       />
-      <router-link
-        :to="getEventPath(eventStore.event.community_account, eventStore.event.event_id)"
-        class="text-h5 font-weight-bold text-decoration-none"
-      >
-        {{ eventStore.event.event_name }}
-      </router-link>
-      <dl class="guest-cart-event-info text-body-2 mt-2 mb-4">
-        <dt>{{ $t('event_details.date') }}</dt>
-        <dd>
-          {{ convertToDatetimeWeekdayShort(eventStore.event.event_start_datetime) }}
-          〜
-          {{ convertToTimeString(eventStore.event.event_end_datetime) }}
-        </dd>
-        <dt>{{ $t('event_details.deadline') }}</dt>
-        <dd>{{ convertToDatetimeWeekdayShort(eventStore.event.event_deadline_datetime) }}</dd>
-      </dl>
+      <CartOrderMenuTable
+        :rows="rows"
+        :show-off-amount="showOffAmount"
+        :is-deleting="false"
+        @remove="(itemId) => (removingItemId = itemId)"
+        @decrement="(itemId) => changeCount(itemId, -1)"
+        @increment="(itemId) => changeCount(itemId, 1)"
+      />
+      <CartOrderTotals :subtotal="totals.subtotal" :fee="totals.fee" />
+      <CartOrderActions
+        :label="purpose === 'participation' ? $t('guest_cart.proceed_participation') : $t('guest_cart.proceed_order')"
+        :loading="false"
+        @proceed="emit('proceed', purpose)"
+        @add-menu="router.push(getEventPath(eventStore.event.community_account, eventStore.event.event_id))"
+      />
     </template>
-    <v-divider />
-    <ul class="guest-cart-lines">
-      <li v-for="line in lines" :key="line.id" class="guest-cart-line py-3">
-        <div class="guest-cart-line__menu">
-          <div class="text-body-1">{{ line.name }}</div>
-          <div class="text-body-2 text-medium-emphasis">¥{{ priceString(line.unitPrice) }} × {{ line.count }}</div>
-          <div v-if="line.discount > 0" class="text-body-2 text-medium-emphasis">
-            {{ $t('cart.off_amount') }} -¥{{ priceString(line.discount) }}
-          </div>
-        </div>
-        <div class="text-body-1 text-no-wrap">¥{{ priceString(line.totalPrice) }}</div>
-        <v-btn
-          :icon="mdiTrashCan"
-          variant="text"
-          size="small"
-          :aria-label="$t('guest_cart.remove_line', { menu: line.name })"
-          @click="emit('remove', line.id)"
-        />
-      </li>
-    </ul>
-    <v-divider />
-    <dl v-if="eventStore.event != null" class="guest-cart-totals mt-4">
-      <template v-if="totals.fee > 0">
-        <dt>{{ $t('cart.subtotal') }}</dt>
-        <dd>¥{{ priceString(totals.subtotal) }}</dd>
-        <dt class="d-inline-flex align-center justify-end ga-1">
-          {{ $t('cart.payment_fee') }}
-          <PaymentFeeNoteButton :note="$t('cart.payment_fee_note')" />
-        </dt>
-        <dd>¥{{ priceString(totals.fee) }}</dd>
-        <dt class="guest-cart-totals__total">{{ $t('cart.grand_total') }}</dt>
-        <dd class="guest-cart-totals__total text-h4 font-weight-bold">¥{{ priceString(totals.total) }}</dd>
-      </template>
-      <template v-else>
-        <dt class="guest-cart-totals__total">{{ $t('cart.total') }}</dt>
-        <dd class="guest-cart-totals__total text-h4 font-weight-bold">¥{{ priceString(totals.total) }}</dd>
-      </template>
-    </dl>
-    <v-btn
-      class="mt-6"
-      color="primary"
-      size="large"
-      block
-      :disabled="eventStore.event == null"
-      @click="emit('proceed', purpose)"
-    >
-      {{ purpose === 'participation' ? $t('guest_cart.proceed_participation') : $t('guest_cart.proceed_order') }}
-    </v-btn>
+    <ConfirmDialog v-model="isRemoveConfirmOpen" :is-confirm="true" :ok-click="confirmRemove">
+      {{ $t('cart.remove_from_cart') }}
+    </ConfirmDialog>
   </v-card>
 </template>
-
-<style scoped lang="scss">
-.guest-cart-event-info {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 16px;
-
-  dt {
-    color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
-  }
-}
-
-.guest-cart-totals {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  gap: 4px 16px;
-  margin: 0;
-
-  dt {
-    text-align: end;
-  }
-
-  dd {
-    margin: 0;
-    text-align: end;
-  }
-}
-
-.guest-cart-totals__total {
-  margin-top: 4px;
-}
-
-.guest-cart-lines {
-  list-style: none;
-  padding: 0;
-}
-
-.guest-cart-line {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.guest-cart-line__menu {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-</style>

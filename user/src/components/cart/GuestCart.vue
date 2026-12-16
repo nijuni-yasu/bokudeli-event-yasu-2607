@@ -7,7 +7,7 @@ import { readCartSignupPending } from '@/utils/cartSignupPending'
 import { isNoOrderParticipationOnly, type GuestCartItem, type GuestCartPurpose } from '@/utils/guestCart'
 
 /**
- * 登録前のカート画面（#1716）。ログイン後は base のカート画面に切り替わる。
+ * 登録前のカート画面（#1716）。ログイン後は base のカート画面に切り替わる。見た目はログイン後と同じにする。
  * メールアドレスの確認は、注文に進むボタンを押したときにダイアログで出す（#2589）。
  */
 const guestCartStore = useGuestCartStore()
@@ -45,12 +45,16 @@ onMounted(() => {
       <v-btn variant="text" color="primary" :to="getLogin()">{{ $t('navigation.login') }}</v-btn>
     </v-col>
     <template v-else>
-      <v-col cols="12" md="8" sm="8" class="mt-5 text-center text-h3">{{ $t('cart.title') }}</v-col>
+      <v-col cols="12" md="8" sm="8" class="pa-0 mt-5">
+        <div class="text-center text-h3 my-3">{{ $t('cart.title') }}</div>
+        <div class="text-center my-3">{{ $t('cart.subtitle') }}</div>
+      </v-col>
       <v-col v-for="[eventId, items] in itemsByEvent" :key="eventId" cols="12" md="8" sm="8">
         <GuestCartEvent
           :event-id="eventId"
           :items="items"
           @remove="guestCartStore.remove"
+          @change-count="guestCartStore.changeCount"
           @unavailable="guestCartStore.removeEvent(eventId)"
           @proceed="openSignup"
         />

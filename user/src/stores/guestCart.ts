@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import {
   addGuestCartItem,
+  changeGuestCartItemCount,
   countGuestCartItems,
   GUEST_CART_STORAGE_KEY,
   readGuestCart,
@@ -36,6 +37,10 @@ export const useGuestCartStore = defineStore('guestCart', () => {
     update((current) => current.filter((item) => item.id !== id))
   }
 
+  const changeCount = (id: string, count: number): void => {
+    update((current) => changeGuestCartItemCount(current, id, count))
+  }
+
   const removeEvent = (eventId: string): void => {
     update((current) => current.filter((item) => item.event_id !== eventId))
   }
@@ -52,5 +57,5 @@ export const useGuestCartStore = defineStore('guestCart', () => {
     }
   })
 
-  return { items, count, getLatest, add, remove, removeEvent, markAttempted }
+  return { items, count, getLatest, add, remove, changeCount, removeEvent, markAttempted }
 })

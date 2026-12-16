@@ -687,7 +687,6 @@ export default {
     send: '送信',
   },
   guest_cart: {
-    remove_line: '{menu}をカートから削除',
     proceed_order: '注文に進む',
     proceed_participation: '参加に進む',
     close_signup: '閉じる',

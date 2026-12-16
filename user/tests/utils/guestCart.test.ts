@@ -3,6 +3,7 @@ import { NO_ORDER_PARTICIPATION_MENU_ID } from '@shokujii/common/schemas/EventIt
 import { NO_ORDER_PARTICIPATION_BLOCKED_PARTNER_IN_CART_MESSAGE } from '@shokujii/common/utils/noOrderParticipationMessages.js'
 import {
   addGuestCartItem,
+  changeGuestCartItemCount,
   isNoOrderParticipationOnly,
   summarizeGuestCartEvent,
   buildGuestCartLine,
@@ -164,6 +165,13 @@ describe('addGuestCartItem', () => {
   })
 })
 
+it('changeGuestCartItemCount は1行の数量だけを変え、1より少なくしない', () => {
+  const rows = [item({ id: 'a', count: 2 }), item({ id: 'b', count: 3 })]
+
+  expect(changeGuestCartItemCount(rows, 'a', 4).map((row) => row.count)).toEqual([4, 3])
+  expect(changeGuestCartItemCount(rows, 'a', 0).map((row) => row.count)).toEqual([1, 3])
+})
+
 it('countGuestCartItems は数量の合計を返す', () => {
   expect(countGuestCartItems([item({ count: 2 }), item({ id: 'row-2', count: 3 })])).toBe(5)
 })
@@ -203,12 +211,22 @@ describe('buildGuestCartLine', () => {
   it('今のメニューの価格で計算する', () => {
     expect(buildGuestCartLine(row, { ...menu, menu_price: 1100 })).toEqual({
       id: 'row-1',
+      menuId: 'menu-1',
       name: 'カレー（大盛）',
+      priceLines: [
+        { name: 'カレー', amount: 1100 },
+        { name: '大盛', amount: 200 },
+      ],
       count: 2,
       unitPrice: 1300,
       totalPrice: 2600,
       discount: 0,
+      isSoldOut: false,
     })
+  })
+
+  it('売り切れのメニューは印を付ける', () => {
+    expect(buildGuestCartLine(row, { ...menu, is_sold_out: true }).isSoldOut).toBe(true)
   })
 
   it.each([
