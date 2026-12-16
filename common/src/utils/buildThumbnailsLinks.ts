@@ -1,5 +1,5 @@
-import { AVATAR_PRESET_PROTOCOL, parseAvatarPresetKey } from './temporaryProfile.js'
-import type { AvatarPresetKey } from '../constants/temporaryProfile.js'
+import { AVATAR_PRESET_PROTOCOL, parseAvatarPresetKey } from './avatarPreset.js'
+import type { AvatarPresetKey } from '../constants/avatarPresets.js'
 
 export type Sizes = 'large' | 'medium' | 'small'
 export type ThumbnailLinks = { [K in Sizes]: string }

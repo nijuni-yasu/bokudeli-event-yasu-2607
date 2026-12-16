@@ -152,21 +152,8 @@ describe('User', () => {
     expect(out.user_image_url).toEqual(deleteField)
   })
 
-  it('is_temporary_profile が無い既存ドキュメントは false と読む（#2584）', () => {
-    const u = new User('uid-no-temporary-flag', { user_name: 'taro', created_at: Date.now() })
-    expect(u.is_temporary_profile).toBe(false)
-    expect(u.toFirestore().is_temporary_profile).toBe(false)
-  })
-
-  it('仮の名前と画像を持つユーザーを書き戻しても印と画像の値が残る（#2584）', () => {
-    const u = new User('uid-temporary', {
-      user_name: 'ハンバーガー部長',
-      user_image_url: 'preset:hamburger',
-      is_temporary_profile: true,
-      created_at: Date.now(),
-    })
-    const out = u.toFirestore()
-    expect(out.user_image_url).toBe('preset:hamburger')
-    expect(out.is_temporary_profile).toBe(true)
+  it('仮の画像を持つユーザーを書き戻しても画像の値が残る（#2584）', () => {
+    const u = new User('uid-preset-image', { user_image_url: 'preset:hamburger', created_at: Date.now() })
+    expect(u.toFirestore().user_image_url).toBe('preset:hamburger')
   })
 })
