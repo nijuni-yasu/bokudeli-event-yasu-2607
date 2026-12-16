@@ -60,7 +60,7 @@ vi.mock('@/router/authEntryGuards.js', () => ({
 import { resolveAuthErrorNavigation, resolveAuthSuccessNavigation } from '@/router/authReturnNavigation'
 
 const credential = { providerId: 'google.com', operationType: 'signIn' } as UserCredential
-const shokujiiUser = (overrides: Record<string, string | boolean> = {}) => ({
+const shokujiiUser = (overrides: Record<string, string> = {}) => ({
   user_email: 'a@example.com',
   user_name: 'name',
   user_image_url: 'https://example.com/a.png',
@@ -125,10 +125,10 @@ describe('resolveAuthSuccessNavigation', () => {
     expect(result).toEqual({ path: '/register/complete', state: { isNewUser: false } })
   })
 
-  it('新規で名前を仮で埋めた人も /profile へ', async () => {
+  it('新規で SNS に名前が無い人も、名前を入力する /profile へ（#2598）', async () => {
     mocks.getAdditionalUserInfo.mockReturnValue({ isNewUser: true })
     mocks.updateProfileFromProviders.mockResolvedValue({
-      data: { user: shokujiiUser({ user_image_url: 'preset:hamburger', is_temporary_profile: true }) },
+      data: { user: shokujiiUser({ user_name: '', user_image_url: 'preset:hamburger' }) },
     })
 
     const result = await resolveAuthSuccessNavigation({ path: '/register', query: {} }, credential, false)
@@ -139,7 +139,7 @@ describe('resolveAuthSuccessNavigation', () => {
   it('新規で SNS の名前が入り、画像だけを仮で埋めた人は /profile へ', async () => {
     mocks.getAdditionalUserInfo.mockReturnValue({ isNewUser: true })
     mocks.updateProfileFromProviders.mockResolvedValue({
-      data: { user: shokujiiUser({ user_image_url: 'preset:hamburger', is_temporary_profile: false }) },
+      data: { user: shokujiiUser({ user_image_url: 'preset:hamburger' }) },
     })
 
     const result = await resolveAuthSuccessNavigation({ path: '/register', query: {} }, credential, false)
@@ -147,10 +147,10 @@ describe('resolveAuthSuccessNavigation', () => {
     expect(result).toEqual({ path: '/profile', state: { isNewUser: true } })
   })
 
-  it('仮のままの既存ユーザーがログインしたときは元いたページへ', async () => {
+  it('仮の画像の既存ユーザーがログインしたときは元いたページへ', async () => {
     mocks.getRedirectPath.mockReturnValue('/c/abc')
     mocks.updateProfileFromProviders.mockResolvedValue({
-      data: { user: shokujiiUser({ user_image_url: 'preset:hamburger', is_temporary_profile: true }) },
+      data: { user: shokujiiUser({ user_image_url: 'preset:hamburger' }) },
     })
 
     const result = await resolveAuthSuccessNavigation({ path: '/login', query: {} }, credential, false)

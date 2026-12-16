@@ -188,17 +188,18 @@ export async function resolveAuthSuccessNavigation(
     isNewUser ||= aui?.isNewUser ?? false
   }
 
-  // プロフィール名かアイコンが設定されていなければ、登録完了（プロフィール登録誘導）へ
-  if (!shokujiiUser.user_name || !shokujiiUser.user_image_url) {
+  // 新規ユーザーはプロフィール編集へ。SNS に名前が無い人も、必須の名前をそこで入力する（#2598）
+  if (isNewUser) {
     return {
-      path: '/register/complete',
+      path: '/profile',
       state: { isNewUser },
     }
   }
 
-  if (isNewUser) {
+  // プロフィール名かアイコンが設定されていなければ、プロフィール登録の案内へ
+  if (!shokujiiUser.user_name || !shokujiiUser.user_image_url) {
     return {
-      path: '/profile',
+      path: '/register/complete',
       state: { isNewUser },
     }
   }

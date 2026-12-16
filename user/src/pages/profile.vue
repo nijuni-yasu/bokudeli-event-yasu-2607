@@ -19,26 +19,17 @@ import { deleteUserAccount } from '@shokujii/base/apis/user.js'
 import { validateImageFile } from '@shokujii/base/utils/image'
 import { ALLOWED_IMAGE_ACCEPT_ATTR } from '@shokujii/common/constants/imageMimeTypes.js'
 import UserProfileTagsEditSection from '@shokujii/base/components/profile/UserProfileTagsEditSection.vue'
-import TemporaryProfileShuffleButton from '@/components/profile/TemporaryProfileShuffleButton.vue'
-import { applyProfileEdit } from '@/utils/applyProfileEdit'
+import { mergeProfileEdits } from '@/utils/mergeProfileEdits'
 
 const currentUserStore = useCurrentUserStore()
 const { providerData, user, personalInformation: currentUserPersonalInformation } = storeToRefs(currentUserStore)
 const currentUser = ref(new User('', {}))
-const isShuffling = ref(false)
 watch(
   user,
-  (u) => {
-    if (u == null) {
-      return
+  (u, previous) => {
+    if (u != null) {
+      currentUser.value = mergeProfileEdits(u, previous, currentUser.value)
     }
-    if (isShuffling.value) {
-      // ランダムボタンによる更新。名前と画像だけを差し替え、入力途中のほかの項目は残す（#2588）
-      currentUser.value.user_name = u.user_name
-      currentUser.value.user_image_url = u.user_image_url
-      return
-    }
-    currentUser.value = new User(u.id, u)
   },
   { immediate: true },
 )
@@ -92,12 +83,6 @@ const userImage = ref<File | undefined>(undefined)
 const userImagePreview = ref<string | undefined>(undefined)
 
 const isNewUser = history.state?.isNewUser ?? false
-
-// 登録直後の人に、仮の名前と画像を入れたことを知らせる。一度閉じたら、ランダムボタンで変えても出し直さない
-const isTemporaryProfileNoticeClosed = ref(false)
-const isOpenTemporaryProfileNotice = computed(
-  () => isNewUser && user.value?.is_temporary_profile === true && !isTemporaryProfileNoticeClosed.value,
-)
 
 const isSoleManager = ref<boolean | null>(null)
 const isOpenDeleteAccountDialog = ref(false)
@@ -154,14 +139,6 @@ const releaseUserImagePreview = () => {
   }
 }
 
-// 選んだだけで保存していない画像が残っていると、仮の画像が隠れるので取り消す
-watch(isShuffling, (shuffling) => {
-  if (shuffling) {
-    userImage.value = undefined
-    releaseUserImagePreview()
-  }
-})
-
 const readImageFiles = (files: File | File[]) => {
   if (files instanceof File) files = [files]
   if (files.length === 0 || currentUser.value == null) {
@@ -198,7 +175,7 @@ const profileSubmit = async () => {
 
     const image = userImage.value
 
-    await currentUserStore.updateUser(applyProfileEdit(toRaw(currentUser.value!), user.value))
+    await currentUserStore.updateUser(toRaw(currentUser.value!))
     if (image != undefined) {
       try {
         await currentUserStore.uploadUserImage(image)
@@ -364,9 +341,6 @@ const handleDeleteCompleteOkClick = async () => {
               </div>
             </v-sheet>
             <p v-if="imageError !== ''" class="text-center text-error font-weight-bold">{{ imageError }}</p>
-            <div v-if="user?.is_temporary_profile" class="d-flex justify-center mt-n8 mb-8">
-              <TemporaryProfileShuffleButton v-model:shuffling="isShuffling" :disabled="isProfileLoading" />
-            </div>
 
             <!-- ファイル選択 -->
             <v-file-input
@@ -378,7 +352,9 @@ const handleDeleteCompleteOkClick = async () => {
 
             <v-sheet class="d-flex flex-column ga-7 mb-12">
               <v-text-field
-                :label="$t('profile.user_name')"
+                :label="isNewUser ? $t('profile.new_user_name') : $t('profile.user_name')"
+                :placeholder="isNewUser ? $t('profile.new_user_name_placeholder') : undefined"
+                :persistent-placeholder="isNewUser"
                 v-model="currentUser.user_name"
                 variant="outlined"
                 :disabled="isProfileLoading"
@@ -635,17 +611,6 @@ const handleDeleteCompleteOkClick = async () => {
         {{ $t('profile.unlink_modal_title') }}
       </v-card-text>
     </confirm-dialog>
-
-    <v-dialog :model-value="isOpenTemporaryProfileNotice" max-width="420px" persistent>
-      <v-card class="pa-4">
-        <v-card-text class="pre-line text-center">{{ $t('profile.temporary_profile_description') }}</v-card-text>
-        <v-card-actions class="justify-center">
-          <v-btn color="primary" variant="flat" min-width="120" @click="isTemporaryProfileNoticeClosed = true">{{
-            $t('ok')
-          }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
 
     <v-dialog v-model="isOpenDeleteAccountDialog" max-width="420px" persistent>
       <v-card class="pa-4">

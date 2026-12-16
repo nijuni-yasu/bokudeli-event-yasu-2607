@@ -17,11 +17,10 @@ vi.mock('../utils/logger.js', () => ({
 import { anonymizeUser, ShokujiiUser } from './user.js'
 
 describe('anonymizeUser', () => {
-  it('仮のままのユーザーが退会したら、名前・画像と一緒に印も戻す', async () => {
+  it('退会したら、名前と仮の画像を消す', async () => {
     const existing = new ShokujiiUser('u1', {
-      user_name: 'ハンバーガー部長',
+      user_name: '山田 太郎',
       user_image_url: 'preset:hamburger',
-      is_temporary_profile: true,
       created_at: 1,
     })
     const set = vi.fn()
@@ -36,7 +35,6 @@ describe('anonymizeUser', () => {
     expect(set.mock.calls[0]?.[1]).toMatchObject({
       user_name: '-',
       user_image_url: '',
-      is_temporary_profile: false,
       is_deleted: true,
     })
   })
