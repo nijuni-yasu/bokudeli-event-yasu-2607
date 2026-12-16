@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import GuestCartEvent from '@/components/cart/GuestCartEvent.vue'
-import GuestCartSignupDialog from '@/components/cart/GuestCartSignupDialog.vue'
 import { getLogin } from '@/router/utils'
 import { useGuestCartStore } from '@/stores/guestCart'
-import { readCartSignupPending } from '@/utils/cartSignupPending'
-import { isNoOrderParticipationOnly, type GuestCartItem, type GuestCartPurpose } from '@/utils/guestCart'
+import type { GuestCartItem, GuestCartPurpose } from '@/utils/guestCart'
 
 /**
  * 登録前のカート画面（#1716）。ログイン後は base のカート画面に切り替わる。見た目はログイン後と同じにする。
- * メールアドレスの確認は、注文に進むボタンを押したときにダイアログで出す（#2589）。
+ * 注文に進むボタンを押すと、カート画面がログインのダイアログを開く（#2589）。
  */
+const emit = defineEmits<{
+  proceed: [purpose: GuestCartPurpose]
+}>()
+
 const guestCartStore = useGuestCartStore()
 const { t: $t } = useI18n()
 
@@ -19,22 +21,6 @@ const itemsByEvent = computed(() => {
     groups.set(item.event_id, [...(groups.get(item.event_id) ?? []), item])
   }
   return [...groups]
-})
-
-const isSignupOpen = ref(false)
-const signupPurpose = ref<GuestCartPurpose>('order')
-
-const openSignup = (purpose: GuestCartPurpose): void => {
-  signupPurpose.value = purpose
-  isSignupOpen.value = true
-}
-
-// コードを送ったあとにページが読み込み直されたときは、開き直してコードの入力から続ける。人が閉じたときは開かない
-onMounted(() => {
-  const pending = readCartSignupPending(Date.now())
-  if (pending != null && pending.dismissed !== true && guestCartStore.items.length > 0) {
-    openSignup(isNoOrderParticipationOnly(guestCartStore.items) ? 'participation' : 'order')
-  }
 })
 </script>
 
@@ -56,10 +42,9 @@ onMounted(() => {
           @remove="guestCartStore.remove"
           @change-count="guestCartStore.changeCount"
           @unavailable="guestCartStore.removeEvent(eventId)"
-          @proceed="openSignup"
+          @proceed="(purpose) => emit('proceed', purpose)"
         />
       </v-col>
     </template>
-    <GuestCartSignupDialog v-model="isSignupOpen" :purpose="signupPurpose" />
   </v-row>
 </template>

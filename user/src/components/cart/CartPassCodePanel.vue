@@ -3,17 +3,15 @@ import { FirebaseError } from 'firebase/app'
 import { useNotification } from '@shokujii/base/composable/notification'
 import { clearCartSignupPending } from '@/utils/cartSignupPending'
 import type { PassCodeMode } from '@/router/utils'
-import type { GuestCartPurpose } from '@/utils/guestCart'
 import { useGuestCartSyncStore } from '@/stores/guestCartSync'
 import { SwitchToLoginCodeError, useEmailPassCode } from '@/utils/useEmailPassCode'
 
-/** カート画面のダイアログの2枚目。メールアドレスに送った6桁のコードを入力してログインする（#2591） */
+/** カート画面のダイアログで、メールアドレスに送った6桁のコードを入力してログインする（#2591） */
 const PASS_CODE_LENGTH = 6
 
 const props = defineProps<{
   email: string
   mode: PassCodeMode
-  purpose: GuestCartPurpose
   /** 見出しの id。表示中の1枚だけに付ける */
   titleId?: string
 }>()
@@ -24,6 +22,8 @@ const emit = defineEmits<{
   'edit-email': []
   /** コードを確かめている間は、ダイアログを閉じさせない */
   'update:confirming': [confirming: boolean]
+  /** ログインした。新しく登録したときは `register` */
+  'signed-in': [mode: PassCodeMode]
 }>()
 
 const route = useRoute()
@@ -60,10 +60,11 @@ const confirm = async (input: string): Promise<void> => {
         return
       }
       // ログイン後は合計の入ったカート画面に切り替わる。支払いや確定には自動で進まない
-      notification.show(
-        props.purpose === 'participation' ? $t('guest_cart.signed_in_participation') : $t('guest_cart.signed_in_order'),
-        'success',
-      )
+      // 新しく登録した人は、続けてプロフィール編集へ移る
+      if (result.mode === 'login') {
+        notification.show($t('guest_cart.signed_in'), 'success')
+      }
+      emit('signed-in', result.mode)
     })
   } catch (error: unknown) {
     console.warn('Error confirming pass code on cart:', error)
