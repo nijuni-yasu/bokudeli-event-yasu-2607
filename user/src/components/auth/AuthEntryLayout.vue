@@ -42,7 +42,7 @@ const { t: $t } = useI18n()
           </v-tabs>
 
           <v-sheet class="auth-folder-card py-14 px-sm-12 px-5" elevation="0">
-            <v-container class="mb-2">
+            <v-container v-if="$slots.description" class="mb-2">
               <v-row justify="center" class="py-5 text-subtitle-1">
                 <slot name="description" />
               </v-row>

@@ -4,6 +4,7 @@ import { requestEmailLogin } from '@shokujii/base/apis/user'
 import ConfirmDialog from '@shokujii/base/components/ConfirmDialog.vue'
 import { useNotification } from '@shokujii/base/composable/notification'
 import { useValidators } from '@shokujii/base/composable/validators.js'
+import { isInAppBrowser } from '@shokujii/base/utils/browser'
 import { getLastLoginProvider } from '@shokujii/base/utils/lastLoginProvider.js'
 import { type ProviderIdType } from '@shokujii/base/utils/providerService.js'
 import { getLinkRequestDialogParams, parseLoginQueryPids, runLoginPageMountAutoLinkage } from '@/utils/loginAutoLinkage'
@@ -12,6 +13,7 @@ import GoogleIcon from '@shokujii/base/icons/google.vue'
 import FacebookIcon from '@shokujii/base/icons/facebook.vue'
 import XIcon from '@shokujii/base/icons/x'
 import AuthEntryLayout from '@/components/auth/AuthEntryLayout.vue'
+import InAppEmailEntry from '@/components/auth/InAppEmailEntry.vue'
 import { getPassCode } from '@/router/utils'
 import { startSnsAuthEntry } from '@/utils/snsAuthEntry'
 import { useNavigateAfterSnsAuth } from '@/utils/useNavigateAfterSnsAuth'
@@ -23,6 +25,8 @@ const { t: $t } = useI18n()
 const { requiredValidator, emailValidator } = useValidators()
 const navigateAfterSnsAuth = useNavigateAfterSnsAuth()
 
+/** アプリ内ブラウザでは SNS を使えないので、メールアドレスの入力だけを出す（#2599） */
+const isInApp = isInAppBrowser(navigator.userAgent)
 const isLoading = ref<ProviderIdType | 'custom' | null>(null)
 const isValid = ref(false)
 const email = ref('')
@@ -87,105 +91,33 @@ const handleLogin = async (providerId: ProviderIdType | 'custom', emailInput?: s
 
 <template>
   <auth-entry-layout mode="login">
-    <template #description>
+    <template v-if="!isInApp" #description>
       <div v-html="$t('login.please_login_below')" />
     </template>
 
-    <v-btn
-      class="mb-4"
-      size="large"
-      color="grey-900"
-      block
-      :loading="isLoading === 'google.com'"
-      :disabled="isLoading !== null && isLoading !== 'google.com'"
-      @click="handleLogin('google.com')"
-    >
-      <template #prepend>
-        <v-icon :icon="GoogleIcon" size="22" />
-      </template>
-      <div class="ml-2 login-btn-label">
-        <span>{{ $t('login.sns_login', { sns_name: 'Google' }) }}</span>
-        <v-chip
-          v-if="lastLoginProvider === 'google.com'"
-          size="x-small"
-          color="primary"
-          variant="tonal"
-          class="last-login-chip"
-        >
-          {{ $t('login.last_login') }}
-        </v-chip>
-      </div>
-    </v-btn>
-    <v-btn
-      class="mb-4"
-      size="large"
-      color="grey-900"
-      block
-      :loading="isLoading === 'facebook.com'"
-      :disabled="isLoading !== null && isLoading !== 'facebook.com'"
-      @click="handleLogin('facebook.com')"
-    >
-      <template #prepend>
-        <v-icon :icon="FacebookIcon" size="22" />
-      </template>
-      <div class="ml-2 login-btn-label">
-        <span>{{ $t('login.sns_login', { sns_name: 'Facebook' }) }}</span>
-        <v-chip
-          v-if="lastLoginProvider === 'facebook.com'"
-          size="x-small"
-          color="primary"
-          variant="tonal"
-          class="last-login-chip"
-        >
-          {{ $t('login.last_login') }}
-        </v-chip>
-      </div>
-    </v-btn>
-    <v-btn
-      class="mb-4"
-      size="large"
-      color="grey-900"
-      block
-      :loading="isLoading === 'twitter.com'"
-      :disabled="isLoading !== null && isLoading !== 'twitter.com'"
-      @click="handleLogin('twitter.com')"
-    >
-      <template #prepend>
-        <v-icon :icon="XIcon" size="22" />
-      </template>
-      <div class="ml-2 login-btn-label">
-        <span>{{ $t('login.sns_login', { sns_name: 'X' }) }}</span>
-        <v-chip
-          v-if="lastLoginProvider === 'twitter.com'"
-          size="x-small"
-          color="primary"
-          variant="tonal"
-          class="last-login-chip"
-        >
-          {{ $t('login.last_login') }}
-        </v-chip>
-      </div>
-    </v-btn>
-    <v-divider class="my-6" color="grey-lighten-3" />
-    <v-form v-model="isValid" @submit.prevent="handleLogin('custom', email)">
-      <v-container class="mb-4 pa-0">
-        <label class="field-label" style="font-size: 12px; font-weight: bold">{{ $t('login.email') }}</label>
-        <v-text-field placeholder="example@example.com" v-model="email" :rules="[requiredValidator, emailValidator]" />
-      </v-container>
-
+    <in-app-email-entry
+      v-if="isInApp"
+      mode="login"
+      :loading="isLoading === 'custom'"
+      @submit="(emailInput) => handleLogin('custom', emailInput)"
+    />
+    <template v-else>
       <v-btn
         class="mb-4"
         size="large"
         color="grey-900"
         block
-        :loading="isLoading === 'custom'"
-        :disabled="!isValid || (isLoading !== null && isLoading !== 'custom')"
-        type="submit"
+        :loading="isLoading === 'google.com'"
+        :disabled="isLoading !== null && isLoading !== 'google.com'"
+        @click="handleLogin('google.com')"
       >
-        <span class="login-btn-label">
-          <span>{{ $t('login.continue_email_login') }}</span>
+        <template #prepend>
+          <v-icon :icon="GoogleIcon" size="22" />
+        </template>
+        <div class="ml-2 login-btn-label">
+          <span>{{ $t('login.sns_login', { sns_name: 'Google' }) }}</span>
           <v-chip
-            v-if="lastLoginProvider === 'custom'"
+            v-if="lastLoginProvider === 'google.com'"
             size="x-small"
             color="primary"
             variant="tonal"
@@ -193,9 +125,93 @@ const handleLogin = async (providerId: ProviderIdType | 'custom', emailInput?: s
           >
             {{ $t('login.last_login') }}
           </v-chip>
-        </span>
+        </div>
       </v-btn>
-    </v-form>
+      <v-btn
+        class="mb-4"
+        size="large"
+        color="grey-900"
+        block
+        :loading="isLoading === 'facebook.com'"
+        :disabled="isLoading !== null && isLoading !== 'facebook.com'"
+        @click="handleLogin('facebook.com')"
+      >
+        <template #prepend>
+          <v-icon :icon="FacebookIcon" size="22" />
+        </template>
+        <div class="ml-2 login-btn-label">
+          <span>{{ $t('login.sns_login', { sns_name: 'Facebook' }) }}</span>
+          <v-chip
+            v-if="lastLoginProvider === 'facebook.com'"
+            size="x-small"
+            color="primary"
+            variant="tonal"
+            class="last-login-chip"
+          >
+            {{ $t('login.last_login') }}
+          </v-chip>
+        </div>
+      </v-btn>
+      <v-btn
+        class="mb-4"
+        size="large"
+        color="grey-900"
+        block
+        :loading="isLoading === 'twitter.com'"
+        :disabled="isLoading !== null && isLoading !== 'twitter.com'"
+        @click="handleLogin('twitter.com')"
+      >
+        <template #prepend>
+          <v-icon :icon="XIcon" size="22" />
+        </template>
+        <div class="ml-2 login-btn-label">
+          <span>{{ $t('login.sns_login', { sns_name: 'X' }) }}</span>
+          <v-chip
+            v-if="lastLoginProvider === 'twitter.com'"
+            size="x-small"
+            color="primary"
+            variant="tonal"
+            class="last-login-chip"
+          >
+            {{ $t('login.last_login') }}
+          </v-chip>
+        </div>
+      </v-btn>
+      <v-divider class="my-6" color="grey-lighten-3" />
+      <v-form v-model="isValid" @submit.prevent="handleLogin('custom', email)">
+        <v-container class="mb-4 pa-0">
+          <label class="field-label" style="font-size: 12px; font-weight: bold">{{ $t('login.email') }}</label>
+          <v-text-field
+            placeholder="example@example.com"
+            v-model="email"
+            :rules="[requiredValidator, emailValidator]"
+          />
+        </v-container>
+
+        <v-btn
+          class="mb-4"
+          size="large"
+          color="grey-900"
+          block
+          :loading="isLoading === 'custom'"
+          :disabled="!isValid || (isLoading !== null && isLoading !== 'custom')"
+          type="submit"
+        >
+          <span class="login-btn-label">
+            <span>{{ $t('login.continue_email_login') }}</span>
+            <v-chip
+              v-if="lastLoginProvider === 'custom'"
+              size="x-small"
+              color="primary"
+              variant="tonal"
+              class="last-login-chip"
+            >
+              {{ $t('login.last_login') }}
+            </v-chip>
+          </span>
+        </v-btn>
+      </v-form>
+    </template>
 
     <template #footer>
       <v-row justify="center">

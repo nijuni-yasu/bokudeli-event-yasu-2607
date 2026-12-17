@@ -6,7 +6,6 @@ import { useConfigStore } from '@shokujii/base/stores/config.js'
 import { useEventStore, type EventStore } from '@shokujii/base/stores/event.js'
 import { FIRESTORE_LOADING } from '@shokujii/base/utils/const.js'
 import { reportClientError } from '@shokujii/base/utils/reportClientError.js'
-import { isInAppBrowser } from '@shokujii/base/utils/browser'
 import {
   clearStalePendingLinkRequestOutsideAutoLinkage,
   getRedirectPath,
@@ -15,7 +14,7 @@ import {
 } from '@shokujii/base/utils/redirect'
 import { resolveAuthErrorNavigation, resolveAuthSuccessNavigation } from './authReturnNavigation.js'
 import { isRedirectReturnPath, resolveRedirectReturnAction } from './redirectReturn.js'
-import { getManageCommunityListPath, getUnauthenticatedEntry } from './utils'
+import { getLogin, getManageCommunityListPath, getUnauthenticatedEntry } from './utils'
 import { isEnterpriseUserFromClaims } from '@shokujii/base/utils/enterpriseUserClaims.js'
 import { resolveDocumentTitle } from './documentTitle.js'
 import { resolveEventLoadFailureRedirect } from './eventRouteGuard.js'
@@ -89,17 +88,11 @@ export const setupRouter = (router: Router) => {
   let documentTitleUpdateSeq = 0
 
   router.afterEach(async (to, from) => {
-    // in-app ガードで setRedirectPath 済みの /inapp-login 遷移では上書きしない（RC-9）
-    if (to.path !== '/inapp-login') {
-      // 遷移先(to.path)が、ログインページまたはアプリ内ログインページの場合かつ、
-      // 遷移元(from.path)が、ログインページまたはアプリ内ログインページでない場合にのみ、リダイレクトのパスを保存する
-      // sessionStorageには、招待URLを考慮し、クエリパラメータも含めてfrom.fullPathで保存
-      if (
-        ['/login', '/register', '/inapp-login'].includes(to.path) &&
-        !['/login', '/register', '/inapp-login'].includes(from.path)
-      ) {
-        setRedirectPath(history.state?.redirect ?? from.fullPath)
-      }
+    // 遷移先(to.path)がログインページで、遷移元(from.path)がログインページでない場合にのみ、リダイレクトのパスを保存する
+    // sessionStorageには、招待URLを考慮し、クエリパラメータも含めてfrom.fullPathで保存
+    // アプリ内ブラウザでコピーする URL にも、このパスを使う（#2599）
+    if (['/login', '/register'].includes(to.path) && !['/login', '/register'].includes(from.path)) {
+      setRedirectPath(history.state?.redirect ?? from.fullPath)
     }
 
     const seq = ++documentTitleUpdateSeq
@@ -113,22 +106,11 @@ export const setupRouter = (router: Router) => {
     }
   })
 
-  // アプリ内ブラウザでログインページにアクセスした場合は専用ページにリダイレクト
-  // 通常のブラウザでアプリ内ログインページにアクセスした場合は通常のログインページにリダイレクト
-  const isInApp = isInAppBrowser(navigator.userAgent)
+  // アプリ内ブラウザでも /login と /register でメールアドレスとパスコードを使う（#2599）。
+  // 前のアプリ内ブラウザ用の画面（/inapp-login）を開いた人は、ログインページへ送る
   router.beforeEach((to) => {
-    if ((to.path === '/login' || to.path === '/register') && isInApp) {
-      setRedirectPath((history.state?.redirect as string | undefined) ?? to.fullPath)
-      return {
-        path: '/inapp-login',
-        query: to.query,
-      }
-    }
-    if (to.path === '/inapp-login' && !isInApp) {
-      return {
-        path: getRedirectPath(false) ?? getUnauthenticatedEntry(),
-        query: to.query,
-      }
+    if (to.path === '/inapp-login') {
+      return { path: getLogin(), query: to.query }
     }
   })
 
@@ -219,7 +201,7 @@ export const setupRouter = (router: Router) => {
         return { path: getUnauthenticatedEntry(), state: { redirect: to.fullPath } }
       }
     } else {
-      if (['/login', '/register', '/inapp-login'].includes(to.path)) {
+      if (['/login', '/register'].includes(to.path)) {
         return (to.query?.redirect as string) ?? '/'
       }
     }

@@ -492,7 +492,7 @@ return {
 | L-4 | メール OTP のみ既存 × 任意 SNS | `/pass-code` + pendingLink + 初回 OTP + 連携完了。**#2184 対応済み** |
 | L-5 | SNS 既存 × 別 SNS（同メール） | `/login?pid1&pid2` ダイアログ → 既存 SNS 再ログインで連携 |
 | L-6 | X でメール未取得 | 自動連携フローに入らない可能性が高い |
-| L-7 | in-app ブラウザ | `/login` / `/register` は `/inapp-login` へ。SNS OAuth 自体が抑止される |
+| L-7 | in-app ブラウザ | `/login` / `/register` は SNS のボタンを出さず、メールアドレスだけを出す（#2599）。SNS OAuth 自体が抑止される |
 | L-8 | 連携後のプロフィール同期 | `updateProfileFromProviders`（Functions）でメール・名前・画像等をマージ。X の `user_description` は既存値があると上書きしない（E-13） |
 | L-9 | 自動連携開始時のトースト | ✅ 実装済み（#2184）。§4.6.2 の `auto_linkage_notice` |
 | L-10 | メール OTP 経由の連携完了トースト | ✅ 実装済み（#2184）。レイアウトで `consumePendingToast` |

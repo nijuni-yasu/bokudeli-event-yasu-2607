@@ -30,7 +30,6 @@ declare module 'vue-router/auto-routes' {
     '/chat/[roomId]': RouteRecordInfo<'/chat/[roomId]', '/chat/:roomId', { roomId: ParamValue<true> }, { roomId: ParamValue<false> }>,
     '/communitylist/': RouteRecordInfo<'/communitylist/', '/communitylist', Record<never, never>, Record<never, never>>,
     '/flyer': RouteRecordInfo<'/flyer', '/flyer', Record<never, never>, Record<never, never>>,
-    '/inapp-login': RouteRecordInfo<'/inapp-login', '/inapp-login', Record<never, never>, Record<never, never>>,
     '/login': RouteRecordInfo<'/login', '/login', Record<never, never>, Record<never, never>>,
     '/maintenance': RouteRecordInfo<'/maintenance', '/maintenance', Record<never, never>, Record<never, never>>,
     '/manage/': RouteRecordInfo<'/manage/', '/manage', Record<never, never>, Record<never, never>>,
