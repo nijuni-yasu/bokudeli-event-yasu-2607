@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { FirebaseError } from 'firebase/app'
-import { getAuth, signInWithCustomToken } from 'firebase/auth'
+import { getAuth } from 'firebase/auth'
 import logo from '@/assets/images/shokujii/shokujii_logo.png'
 import ConfirmDialog from '@shokujii/base/components/ConfirmDialog.vue'
 import { useNotification } from '@shokujii/base/composable/notification'
@@ -13,14 +13,6 @@ import {
   getUnauthenticatedEntry,
   parsePassCodeMode,
 } from '@/router/utils'
-import { isAlreadyRegisteredEmailError } from '@/utils/emailAuthError'
-import {
-  confirmEmailLogin,
-  confirmEmailRegistration,
-  requestEmailLogin,
-  requestEmailRegistration,
-} from '@shokujii/base/apis/user'
-import { setLastLoginProvider } from '@shokujii/base/utils/lastLoginProvider.js'
 import { setPendingToast } from '@shokujii/base/utils/pendingToast.js'
 import {
   clearLinkageCompletedToast,
@@ -39,7 +31,7 @@ import {
   runPassCodeMountAutoLinkageSetup,
   runPassCodePostOtpLinkPreCheck,
 } from '@/utils/passCodeAutoLinkage'
-import { verificationRunIdForRequest } from '@/utils/verificationRunId'
+import { SwitchToLoginCodeError, useEmailPassCode } from '@/utils/useEmailPassCode'
 import { useNavigateAfterSnsAuth } from '@/utils/useNavigateAfterSnsAuth'
 
 const router = useRouter()
@@ -50,6 +42,7 @@ const notification = useNotification()
 
 const currentUserStore = useCurrentUserStore()
 const navigateAfterSnsAuth = useNavigateAfterSnsAuth()
+const { sendPassCode, confirmPassCode } = useEmailPassCode()
 
 const isLoading = ref(false)
 const isValid = ref(false)
@@ -74,8 +67,8 @@ const isOpenUnMatchPassCodeDialog = ref(false)
 const linkProviderId = computed((): ProviderIdType | null => parsePassCodeLinkProviderId(route.query.pid))
 const isOpenLinkDialog = ref(linkProviderId.value != null)
 
-const switchRegisterOtpToLogin = async (): Promise<void> => {
-  await requestEmailLogin({ email, ...verificationRunIdForRequest(route) })
+/** 登録済みのメールアドレスだったので、ログイン用のコードの入力に切り替える */
+const showSwitchedToLogin = (): void => {
   mode.value = 'login'
   passCode.value = ''
   history.replaceState({ ...history.state, email, mode: 'login' }, '')
@@ -99,7 +92,7 @@ const runAutoLinkageOnMount = async () => {
   )
   isLoading.value = true
   try {
-    await requestEmailLogin({ email, ...verificationRunIdForRequest(route) })
+    await sendPassCode(email, 'login')
   } catch (error) {
     console.warn('Error sending pass code on auto-linkage mount:', error)
     notification.show($t('passcode.send_code_failed'), 'error')
@@ -125,21 +118,13 @@ const reSendPassCode = async () => {
   try {
     if (isLogin) {
       await currentUserStore.requestEmailChange(email)
-    } else if (mode.value === 'register') {
-      await requestEmailRegistration({ email })
     } else {
-      await requestEmailLogin({ email, ...verificationRunIdForRequest(route) })
+      const sentMode = await sendPassCode(email, mode.value)
+      if (sentMode !== mode.value) {
+        showSwitchedToLogin()
+      }
     }
   } catch (error) {
-    if (mode.value === 'register' && isAlreadyRegisteredEmailError(error)) {
-      try {
-        await switchRegisterOtpToLogin()
-      } catch (loginError) {
-        console.warn('Error switching register OTP to login:', loginError)
-        notification.show($t('passcode.send_code_failed'), 'error')
-      }
-      return
-    }
     console.warn('Error resending pass code:', error)
     notification.show($t('passcode.send_code_failed'), 'error')
   } finally {
@@ -202,17 +187,16 @@ const submit = async (passCodeInput: string) => {
       await currentUserStore.confirmEmailChange(email, passCodeInput)
       const redirectPath = getRedirectPath() ?? '/'
       await router.push(redirectPath)
-    } else if (mode.value === 'register') {
-      const result = await confirmEmailRegistration({ email, passCode: passCodeInput })
-      const { token } = result.data
-      await signInWithCustomToken(getAuth(), token)
-      setLastLoginProvider('custom')
-      await router.push(getProfile(true))
     } else {
-      const result = await confirmEmailLogin({ email, passCode: passCodeInput })
-      const { token } = result.data
-      await signInWithCustomToken(getAuth(), token)
-      setLastLoginProvider('custom')
+      const result = await confirmPassCode(email, mode.value, passCodeInput)
+      if (result.status === 'switched-to-login') {
+        showSwitchedToLogin()
+        return
+      }
+      if (result.mode === 'register') {
+        await router.push(getProfile(true))
+        return
+      }
       const linkResult = await completePendingLinkAfterEmailLogin()
       if (linkResult !== 'skipped') {
         return
@@ -221,13 +205,9 @@ const submit = async (passCodeInput: string) => {
       await router.push(redirectPath)
     }
   } catch (error: unknown) {
-    if (mode.value === 'register' && isAlreadyRegisteredEmailError(error)) {
-      try {
-        await switchRegisterOtpToLogin()
-      } catch (loginError) {
-        console.warn('Error switching register OTP to login:', loginError)
-        notification.show($t('passcode.send_code_failed'), 'error')
-      }
+    if (error instanceof SwitchToLoginCodeError) {
+      console.warn('Error switching register OTP to login:', error)
+      notification.show($t('passcode.send_code_failed'), 'error')
       return
     }
     console.warn('Error sending pass code:', error)

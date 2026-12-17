@@ -18,7 +18,7 @@ import {
   handleProfileUpdateFailure,
   signOutBestEffort,
 } from './authEntryGuards.js'
-import { getUnauthenticatedEntry } from './utils'
+import { getCartPath, getUnauthenticatedEntry } from './utils'
 
 /**
  * SNS 認証のあとに遷移を決めるための画面情報。
@@ -123,7 +123,8 @@ export async function resolveAuthErrorNavigation(
  * SNS 認証（リダイレクト復帰・ポップアップ）が成功したあとの処理をして、遷移先を返す。
  * - /login で新規ユーザーだった場合は Auth ユーザーを削除して /register へ
  * - プロフィールを SNS の情報で更新し、未設定項目に応じて登録画面へ
- * undefined のときは遷移しない（/profile での連携など）。
+ * - /cart では、新規でもカート画面に留め、知らせを予約する
+ * undefined のときは遷移しない（/profile での連携、/cart など）。
  *
  * @param historyIsNewUser 遷移元の history.state に積まれた新規ユーザーフラグ
  */
@@ -186,6 +187,17 @@ export async function resolveAuthSuccessNavigation(
   if (userCredential != null) {
     const aui = getAdditionalUserInfo(userCredential)
     isNewUser ||= aui?.isNewUser ?? false
+  }
+
+  // カート画面からログインした人は、カート画面に留める（#2589）。
+  // 新しく登録した人は、下のプロフィール編集を通す。控えた戻り先（カート画面）は、そこで保存したときに使う
+  if (to.path === getCartPath() && !isNewUser) {
+    // カート画面へ戻すために控えた戻り先は、もう使わない
+    getRedirectPath()
+    if (providerIdForToast == null) {
+      setPendingToast(translate()('guest_cart.signed_in'), 'success')
+    }
+    return undefined
   }
 
   // 新規ユーザーはプロフィール編集へ。SNS に名前が無い人も、必須の名前をそこで入力する（#2598）

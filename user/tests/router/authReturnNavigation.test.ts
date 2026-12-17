@@ -117,6 +117,35 @@ describe('resolveAuthSuccessNavigation', () => {
     expect(result).toEqual({ path: '/profile', state: { isNewUser: true } })
   })
 
+  it('/cart で新規ユーザーなら、戻り先のカート画面を残したままプロフィール編集へ（#2589）', async () => {
+    mocks.getAdditionalUserInfo.mockReturnValue({ isNewUser: true })
+
+    const result = await resolveAuthSuccessNavigation({ path: '/cart', query: {} }, credential, false)
+
+    expect(result).toEqual({ path: '/profile', state: { isNewUser: true } })
+    expect(mocks.getRedirectPath).not.toHaveBeenCalled()
+    expect(mocks.setPendingToast).not.toHaveBeenCalled()
+  })
+
+  it('/cart で既存ユーザーなら、名前か画像が無くてもカート画面に留め、ログインの知らせを予約する', async () => {
+    mocks.updateProfileFromProviders.mockResolvedValue({ data: { user: shokujiiUser({ user_image_url: '' }) } })
+
+    const result = await resolveAuthSuccessNavigation({ path: '/cart', query: {} }, credential, false)
+
+    expect(result).toBeUndefined()
+    expect(mocks.setPendingToast).toHaveBeenCalledWith('guest_cart.signed_in', 'success')
+  })
+
+  it('/cart で連携が済んだときは、連携の知らせだけを出す', async () => {
+    mocks.resolveLinkageCompletedProviderId.mockReturnValue('google.com')
+
+    const result = await resolveAuthSuccessNavigation({ path: '/cart', query: {} }, credential, false)
+
+    expect(result).toBeUndefined()
+    expect(mocks.setPendingToast).toHaveBeenCalledOnce()
+    expect(mocks.setPendingToast).not.toHaveBeenCalledWith('guest_cart.signed_in', 'success')
+  })
+
   it('名前かアイコンが無ければ /register/complete へ', async () => {
     mocks.updateProfileFromProviders.mockResolvedValue({ data: { user: shokujiiUser({ user_image_url: '' }) } })
 

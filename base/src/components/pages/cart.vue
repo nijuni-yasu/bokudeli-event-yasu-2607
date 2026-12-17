@@ -23,33 +23,19 @@ import {
   resolveEnterpriseSubsidySettingsForMonth,
 } from '@shokujii/common/utils/paymentEnterpriseSubsidyAmount.js'
 import type { EnterpriseSubsidySettingsType } from '@shokujii/common/schemas/EnterpriseSubsidySettings.js'
-import { formatYearMonth, convertToDatetimeWeekdayShort, convertToTimeString } from '@shokujii/common/utils/datetime.js'
+import { formatYearMonth } from '@shokujii/common/utils/datetime.js'
 import {
   sortEventMemberOrdersForEnterpriseSubsidyReplay,
   sortOrderIdsForEnterpriseSubsidyReplay,
 } from '@shokujii/common/utils/eventMemberOrderSort.js'
 import { NO_ORDER_PARTICIPATION_MENU_ID } from '@shokujii/common/schemas/EventItemType.js'
 import ConfirmDialog from '@shokujii/base/components/ConfirmDialog.vue'
-import CancelPolicyDialog from '@shokujii/base/components/CancelPolicyDialog.vue'
-import MinimumParticipantsDialog from '@shokujii/base/components/MinimumParticipantsDialog.vue'
-import MenuPriceBreakdown from '@shokujii/base/components/MenuPriceBreakdown.vue'
-import type { MinimumParticipantsType } from '@shokujii/common/schemas/Event.js'
-import { convertStoragePathToURL } from '@shokujii/base/utils/storage.js'
-import { buildEventMapsSearchUrl } from '@shokujii/base/utils/eventMapsSearchUrl.js'
-import { buildTwitterHashTagSearchUrl } from '@shokujii/base/utils/hashTag.js'
-import { getEventCoverStoragePath } from '@shokujii/common/utils/storagePaths.js'
-import EventDiscountChip from '@shokujii/base/components/EventDiscountChip.vue'
-import CommunityBillHelpButton from '@shokujii/base/components/CommunityBillHelpButton.vue'
 import PaymentFeeNoteButton from '@shokujii/base/components/PaymentFeeNoteButton.vue'
-import {
-  mdiTrashCan,
-  mdiHelpCircleOutline,
-  mdiFoodForkDrink,
-  mdiPlusCircleOutline,
-  mdiMinusCircleOutline,
-  mdiMapMarkerRadius,
-  mdiOpenInNew,
-} from '@mdi/js'
+import CartEventInfo from '@shokujii/base/components/cart/CartEventInfo.vue'
+import CartOrderActions from '@shokujii/base/components/cart/CartOrderActions.vue'
+import CartOrderMenuTable from '@shokujii/base/components/cart/CartOrderMenuTable.vue'
+import CartOrderTotals from '@shokujii/base/components/cart/CartOrderTotals.vue'
+import type { CartOrderMenuRow } from '@shokujii/base/types/cartOrderMenu.js'
 import { useI18n } from 'vue-i18n'
 import { createStripeCheckoutSession } from '@shokujii/base/apis/stripe'
 import { fetchEventFormReference } from '@shokujii/base/stores/eventForm.js'
@@ -260,24 +246,6 @@ const computeEnterpriseSubsidyCartTotals = (
 /** 主催者請求かつおごり設定ありのとき、カート注文テーブルに「おごり」列を出す */
 const hasCartCommunityBill = (event: BokudeliEvent): boolean =>
   event.event_payment === 'community_bill' && event.community_bill_settings != null
-
-/** EventDetailsCard と同じ主催者請求の表示用 i18n キー */
-const getEventPaymentI18nKey = (event: BokudeliEvent) => {
-  if (event.event_payment === 'community_bill') {
-    return event.community_bill_settings?.type === 'discount'
-      ? 'payment.community_bill_discount'
-      : 'payment.community_bill_free'
-  }
-  if (event.event_payment === 'enterprise_subsidy') {
-    return 'payment.enterprise_subsidy'
-  }
-  return `payment.${event.event_payment}`
-}
-
-const eventMapsSearchUrl = (event: BokudeliEvent): string | undefined =>
-  buildEventMapsSearchUrl(event.fullAddress, event.event_place)
-
-const twitterHashTagSearchUrl = (hashTag: string): string | undefined => buildTwitterHashTagSearchUrl(hashTag)
 
 /** 福利厚生割引イベントのカート表示 */
 const hasCartEnterpriseSubsidy = (event: BokudeliEvent): boolean => event.event_payment === 'enterprise_subsidy'
@@ -799,13 +767,44 @@ const isMenuUpdating = (eventId: string, menu: GroupedMenu) => {
   )
 }
 
-const isOpenCancelpolicyDialog = ref(false)
-const isOpenMinimumParticipantsDialog = ref(false)
-const selectedMinimumParticipants = ref<MinimumParticipantsType | null>(null)
+const toCartOrderMenuRows = (item: EnrichedCartItem): CartOrderMenuRow[] =>
+  item.groupedMenus.map((menu) => ({
+    key: menu.group_key,
+    name: menu.menu_name,
+    priceLines: menu.price_lines,
+    count: menu.count,
+    menuPrice: menu.menu_price,
+    totalDiscount: menu.totalDiscount,
+    isNoOrderParticipation: menu.menu_id === NO_ORDER_PARTICIPATION_MENU_ID,
+    removable: menu.order_ids[0] != null,
+    isSoldOut: isMenuSoldOutInCart(item.event.event_id, menu.menu_id),
+    limitRemaining: getMenuLimitRemainingInCart(item.event.event_id, menu.menu_id)?.remaining ?? null,
+    canIncrement: canIncrementMenuCount(item.event.event_id, menu, item.groupedMenus),
+    isUpdating: isMenuUpdating(item.event.event_id, menu),
+  }))
 
-const openMinimumParticipantsDialog = (minimumParticipants: MinimumParticipantsType) => {
-  selectedMinimumParticipants.value = minimumParticipants
-  isOpenMinimumParticipantsDialog.value = true
+const findGroupedMenu = (item: EnrichedCartItem, key: string): GroupedMenu | undefined =>
+  item.groupedMenus.find((menu) => menu.group_key === key)
+
+const onRemoveMenu = (item: EnrichedCartItem, key: string): void => {
+  const orderId = findGroupedMenu(item, key)?.order_ids[0]
+  if (orderId != null) {
+    showDeleteConfirm(item.event, orderId)
+  }
+}
+
+const onDecrementMenu = (item: EnrichedCartItem, key: string): void => {
+  const menu = findGroupedMenu(item, key)
+  if (menu != null) {
+    void decrementMenuCount(item.event, menu)
+  }
+}
+
+const onIncrementMenu = (item: EnrichedCartItem, key: string): void => {
+  const menu = findGroupedMenu(item, key)
+  if (menu != null) {
+    void incrementMenuCount(item.event, menu)
+  }
 }
 </script>
 
@@ -817,262 +816,20 @@ const openMinimumParticipantsDialog = (minimumParticipants: MinimumParticipantsT
     </v-col>
     <v-col v-for="cartItem in enrichedCart" :key="cartItem.event.event_id" cols="12" md="8" sm="8">
       <v-card class="pa-0 pa-md-10 ma-0 ma-md-5">
-        <v-row>
-          <v-col class="d-flex align-center">
-            <v-img
-              class="ma-5"
-              cover
-              aspect-ratio="1.91"
-              :src="
-                convertStoragePathToURL(getEventCoverStoragePath(cartItem.event.community_id, cartItem.event.event_id))
-              "
-            />
-          </v-col>
-        </v-row>
-        <v-table class="custom-table my-3 px-2 px-sm-5" density="compact">
-          <tbody>
-            <tr>
-              <td>{{ $t('event_details.organizer') }}</td>
-              <td>
-                <router-link :to="getCommunityPath(cartItem.event.community_account)" class="text-decoration-none">
-                  {{ cartItem.event.community_name }}
-                </router-link>
-              </td>
-            </tr>
-            <tr>
-              <td>{{ $t('event_details.event_name') }}</td>
-              <td>
-                <router-link
-                  :to="getEventPath(cartItem.event.community_account, cartItem.event.event_id)"
-                  class="text-decoration-none"
-                >
-                  {{ cartItem.event.event_name }}
-                </router-link>
-              </td>
-            </tr>
-            <tr>
-              <td>{{ $t('event_details.date') }}</td>
-              <td>
-                {{ convertToDatetimeWeekdayShort(cartItem.event.event_start_datetime) }}
-                〜
-                {{ convertToTimeString(cartItem.event.event_end_datetime) }}
-              </td>
-            </tr>
-            <tr class="custom-table-row-place">
-              <td>{{ $t('event_details.place') }}</td>
-              <td>
-                <div>
-                  {{ cartItem.event.fullAddress }}
-                  <a
-                    v-if="eventMapsSearchUrl(cartItem.event)"
-                    :href="eventMapsSearchUrl(cartItem.event)"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <v-icon size="small" :icon="mdiMapMarkerRadius" />
-                  </a>
-                </div>
-                <div>
-                  <div v-if="cartItem.event.event_place !== '' && cartItem.event.event_place_url !== ''">
-                    {{ cartItem.event.event_place }}
-                    <a :href="cartItem.event.event_place_url" target="_blank" rel="noopener noreferrer">
-                      <v-icon size="small" :icon="mdiOpenInNew" />
-                    </a>
-                  </div>
-                  <div v-else-if="cartItem.event.event_place !== ''">
-                    {{ cartItem.event.event_place }}
-                  </div>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td>{{ $t('event_details.shop') }}</td>
-              <td>{{ cartItem.event.shop_name }}</td>
-            </tr>
-            <tr>
-              <td>{{ $t('event_details.payment') }}</td>
-              <td>
-                <span class="custom-table-value-with-action">
-                  {{ $t(getEventPaymentI18nKey(cartItem.event)) }}
-                  <template
-                    v-if="
-                      cartItem.event.event_payment === 'community_bill' &&
-                      cartItem.event.community_bill_settings != null
-                    "
-                  >
-                    <EventDiscountChip :settings="cartItem.event.community_bill_settings" size="small" class="ml-1" />
-                    <CommunityBillHelpButton :settings="cartItem.event.community_bill_settings" />
-                  </template>
-                </span>
-              </td>
-            </tr>
-            <tr>
-              <td>{{ $t('event_details.deadline') }}</td>
-              <td>{{ convertToDatetimeWeekdayShort(cartItem.event.event_deadline_datetime) }}</td>
-            </tr>
-            <tr v-if="cartItem.event.minimum_participants?.enabled">
-              <td>{{ $t('event_details.minimum_participants') }}</td>
-              <td>
-                <span class="custom-table-value-with-action">
-                  {{
-                    $t('event_details.minimum_participants_count', {
-                      count: cartItem.event.minimum_participants!.count,
-                    })
-                  }}
-                  <v-btn
-                    :icon="mdiHelpCircleOutline"
-                    class="pa-0 custom-table-inline-btn"
-                    color="primary"
-                    size="small"
-                    density="compact"
-                    variant="text"
-                    :aria-label="$t('event_detail.minimum_participants.public_title')"
-                    @click="openMinimumParticipantsDialog(cartItem.event.minimum_participants!)"
-                  >
-                  </v-btn>
-                </span>
-              </td>
-            </tr>
-            <tr>
-              <td>{{ $t('event_details.cancel') }}</td>
-              <td>
-                <span class="custom-table-value-with-action">
-                  {{ $t('event_details.cancel_until_deadline') }}
-                  <v-btn
-                    :icon="mdiHelpCircleOutline"
-                    class="pa-0 custom-table-inline-btn"
-                    color="primary"
-                    size="small"
-                    density="compact"
-                    variant="text"
-                    @click="isOpenCancelpolicyDialog = true"
-                  >
-                  </v-btn>
-                </span>
-              </td>
-            </tr>
-            <tr
-              v-if="
-                !hideShareSns &&
-                typeof cartItem.event.event_sns_hash_tag === 'string' &&
-                cartItem.event.event_sns_hash_tag.trim() !== ''
-              "
-            >
-              <td class="text-small">{{ $t('event_details.sns_hash_tag') }}</td>
-              <td>
-                <a
-                  v-if="twitterHashTagSearchUrl(cartItem.event.event_sns_hash_tag)"
-                  :href="twitterHashTagSearchUrl(cartItem.event.event_sns_hash_tag)"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="text-decoration-none"
-                >
-                  #{{ cartItem.event.event_sns_hash_tag }}
-                </a>
-              </td>
-            </tr>
-          </tbody>
-        </v-table>
-        <v-card-text class="card-text-style">
-          {{ $t('cart.order_contents') }}
-        </v-card-text>
-        <v-row class="text-center align-center text-md-body-1 text-caption">
-          <v-col cols="12" class="px-8">
-            <v-card class="pa-0" elevation="1">
-              <v-table>
-                <thead>
-                  <tr>
-                    <th class="text-start cart-order-menu">{{ $t('cart.menu') }}</th>
-                    <th class="text-center" style="padding: 1px">{{ $t('cart.count') }}</th>
-                    <th class="text-center" style="padding: 1px">{{ $t('cart.unit_price') }}</th>
-                    <th v-if="hasCartCommunityBill(cartItem.event)" class="text-center" style="padding: 1px">
-                      {{ $t('cart.off_amount') }}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="menu in cartItem.groupedMenus" :key="menu.group_key">
-                    <td class="text-start cart-order-menu">
-                      <MenuPriceBreakdown
-                        v-if="menu.price_lines.length > 0"
-                        class="text-body-1"
-                        :lines="menu.price_lines"
-                        :per-meal="menu.count > 1"
-                      />
-                      <template v-else>{{ menu.menu_name }}</template>
-                      <span
-                        v-if="isMenuSoldOutInCart(cartItem.event.event_id, menu.menu_id)"
-                        class="sold-out-label d-block text-caption"
-                      >
-                        {{ $t('event_menu.sold_out') }}
-                      </span>
-                      <span
-                        v-else-if="getMenuLimitRemainingInCart(cartItem.event.event_id, menu.menu_id) != null"
-                        class="menu-limit-label d-block text-caption"
-                      >
-                        {{
-                          getMenuLimitRemainingInCart(cartItem.event.event_id, menu.menu_id)!.remaining > 0
-                            ? $t('event_menu.remaining_count', [
-                                getMenuLimitRemainingInCart(cartItem.event.event_id, menu.menu_id)!.remaining,
-                              ])
-                            : $t('event_menu.limit_sold_out')
-                        }}
-                      </span>
-                    </td>
-                    <td style="padding: 1px">
-                      <div
-                        v-if="menu.menu_id === NO_ORDER_PARTICIPATION_MENU_ID"
-                        class="d-flex align-center justify-center"
-                      >
-                        <v-btn
-                          v-if="menu.order_ids[0] != null"
-                          :icon="mdiTrashCan"
-                          variant="text"
-                          :loading="isDeleteProcessing"
-                          @click="showDeleteConfirm(cartItem.event, menu.order_ids[0])"
-                        >
-                        </v-btn>
-                        <span class="mx-2">1</span>
-                      </div>
-                      <div v-else class="d-flex align-center justify-center">
-                        <v-btn
-                          v-if="menu.count > 1"
-                          :icon="mdiMinusCircleOutline"
-                          variant="text"
-                          :loading="isMenuUpdating(cartItem.event.event_id, menu)"
-                          @click="decrementMenuCount(cartItem.event, menu)"
-                        >
-                        </v-btn>
-                        <v-btn
-                          v-else
-                          :icon="mdiTrashCan"
-                          variant="text"
-                          :loading="isDeleteProcessing"
-                          @click="showDeleteConfirm(cartItem.event, menu.order_ids[0])"
-                        >
-                        </v-btn>
-                        <span class="mx-2">{{ menu.count }}</span>
-                        <v-btn
-                          :icon="mdiPlusCircleOutline"
-                          variant="text"
-                          :loading="isMenuUpdating(cartItem.event.event_id, menu)"
-                          :disabled="!canIncrementMenuCount(cartItem.event.event_id, menu, cartItem.groupedMenus)"
-                          @click="incrementMenuCount(cartItem.event, menu)"
-                        >
-                        </v-btn>
-                      </div>
-                    </td>
-                    <td class="text-center" style="padding: 1px">¥{{ priceString(menu.menu_price) }}</td>
-                    <td v-if="hasCartCommunityBill(cartItem.event)" class="text-center" style="padding: 1px">
-                      <template v-if="menu.totalDiscount > 0">¥{{ priceString(menu.totalDiscount) }}</template>
-                      <template v-else>—</template>
-                    </td>
-                  </tr>
-                </tbody>
-              </v-table>
-            </v-card>
-          </v-col>
-        </v-row>
+        <CartEventInfo
+          :event="cartItem.event"
+          :community-path="getCommunityPath(cartItem.event.community_account)"
+          :event-path="getEventPath(cartItem.event.community_account, cartItem.event.event_id)"
+          :hide-share-sns="hideShareSns"
+        />
+        <CartOrderMenuTable
+          :rows="toCartOrderMenuRows(cartItem)"
+          :show-off-amount="hasCartCommunityBill(cartItem.event)"
+          :is-deleting="isDeleteProcessing"
+          @remove="(key) => onRemoveMenu(cartItem, key)"
+          @decrement="(key) => onDecrementMenu(cartItem, key)"
+          @increment="(key) => onIncrementMenu(cartItem, key)"
+        />
         <v-row
           v-if="hasCartEnterpriseSubsidy(cartItem.event) && !isNoOrderParticipationOnly(cartItem.orders)"
           class="text-center align-center"
@@ -1156,71 +913,14 @@ const openMinimumParticipantsDialog = (minimumParticipants: MinimumParticipantsT
             </v-sheet>
           </v-col>
         </v-row>
-        <v-card-text v-else class="text-right">
-          <template v-if="userPaymentFeeForItem(cartItem) > 0">
-            <div class="d-flex justify-end align-center">
-              <span class="text-right ma-2 text-body-1">{{ $t('cart.subtotal') }}</span>
-              <span class="text-right my-2 ml-2 text-body-1">¥</span>
-              <span class="text-right ma-2 text-h6">{{ priceString(cartItem.totalPrice) }}</span>
-            </div>
-            <div class="d-flex justify-end align-center">
-              <span class="text-right ma-2 text-body-1 d-inline-flex align-center ga-1">
-                {{ $t('cart.payment_fee') }}
-                <PaymentFeeNoteButton :note="$t('cart.payment_fee_note')" />
-              </span>
-              <span class="text-right my-2 ml-2 text-body-1">¥</span>
-              <span class="text-right ma-2 text-h6">{{ priceString(userPaymentFeeForItem(cartItem)) }}</span>
-            </div>
-            <div class="d-flex justify-end align-center">
-              <span class="text-right ma-2 text-h6">{{ $t('cart.grand_total') }}</span>
-              <span class="text-right my-2 ml-2 text-h6">¥</span>
-              <span class="text-right ma-2 text-h3 text-md-h2 font-weight-bold">{{
-                priceString(checkoutTotalForItem(cartItem))
-              }}</span>
-            </div>
-          </template>
-          <template v-else>
-            <span class="text-right ma-2 text-h6">{{ $t('cart.total') }}</span>
-            <span class="text-right my-2 ml-2 text-h6">¥</span>
-            <span class="text-right ma-2 text-h3 text-md-h2 font-weight-bold">{{
-              priceString(cartItem.totalPrice)
-            }}</span>
-          </template>
-        </v-card-text>
+        <CartOrderTotals v-else :subtotal="cartItem.totalPrice" :fee="userPaymentFeeForItem(cartItem)" />
 
-        <v-row class="justify-center">
-          <v-col class="text-center">
-            <v-btn
-              class="mt-8 text-md-h4 text-h5"
-              color="grey-900"
-              size="x-large"
-              :loading="isOrderProcessing || formPresenceOf(cartItem.event) === 'loading'"
-              rounded="pill"
-              elevation="5"
-              width="85%"
-              @click="onPrimaryCartButton(cartItem)"
-            >
-              {{ primaryCartButtonLabel(cartItem) }}
-            </v-btn>
-          </v-col>
-        </v-row>
-
-        <v-row class="justify-center">
-          <v-col class="text-center">
-            <v-btn
-              :prepend-icon="mdiFoodForkDrink"
-              class="mb-8 text-md-h5 text-subtitle-1"
-              color="grey-600"
-              variant="text"
-              size="small"
-              rounded="pill"
-              elevation="0"
-              @click="router.push(getEventPath(cartItem.event.community_account, cartItem.event.event_id))"
-            >
-              {{ $t('cart.add_more_menu') }}
-            </v-btn>
-          </v-col>
-        </v-row>
+        <CartOrderActions
+          :label="primaryCartButtonLabel(cartItem)"
+          :loading="isOrderProcessing || formPresenceOf(cartItem.event) === 'loading'"
+          @proceed="onPrimaryCartButton(cartItem)"
+          @add-menu="router.push(getEventPath(cartItem.event.community_account, cartItem.event.event_id))"
+        />
       </v-card>
     </v-col>
   </v-row>
@@ -1232,12 +932,6 @@ const openMinimumParticipantsDialog = (minimumParticipants: MinimumParticipantsT
       <v-progress-circular indeterminate color="primary"></v-progress-circular>
     </v-col>
   </v-row>
-  <CancelPolicyDialog v-model="isOpenCancelpolicyDialog" />
-  <MinimumParticipantsDialog
-    v-if="selectedMinimumParticipants != null"
-    v-model="isOpenMinimumParticipantsDialog"
-    :minimum-participants="selectedMinimumParticipants"
-  />
 
   <ConfirmDialog
     v-model="openConfirmOrder"
@@ -1266,67 +960,6 @@ const openMinimumParticipantsDialog = (minimumParticipants: MinimumParticipantsT
   </ConfirmDialog>
 </template>
 <style scoped>
-.v-table {
-  border: none !important;
-}
-.v-table th,
-.v-table td {
-  border: none !important;
-}
-.v-table thead th {
-  border-bottom: none !important;
-}
-.v-table tbody tr {
-  border-bottom: none !important;
-}
-
-.card-text-style {
-  font-size: 14px !important;
-  padding-bottom: 14px !important;
-}
-
-.custom-table td:first-child {
-  width: 18%;
-  white-space: nowrap;
-  font-size: 15px;
-}
-
-.custom-table {
-  border-collapse: collapse;
-  width: 90%;
-  font-size: 15px;
-}
-
-.custom-table :deep(td) {
-  padding: 6px !important;
-  border: 0 none !important;
-  vertical-align: middle;
-}
-
-.custom-table-row-place :deep(td) {
-  vertical-align: top;
-}
-
-.custom-table-value-with-action {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 2px;
-}
-
-.custom-table-inline-btn {
-  flex-shrink: 0;
-}
-
-.text-small {
-  font-size: 14px !important;
-}
-
-.x-post-section {
-  background-color: #fafcfe;
-  border-radius: 8px;
-}
-
 .cart-subsidy-amount {
   font-variant-numeric: tabular-nums;
 }
@@ -1342,39 +975,9 @@ const openMinimumParticipantsDialog = (minimumParticipants: MinimumParticipantsT
 }
 
 @media (max-width: 959px) {
-  .card-text-style {
-    font-size: 12px !important;
-    padding-bottom: 12px !important;
-  }
-
-  .custom-table td:first-child {
-    font-size: 12px;
-  }
-
-  .custom-table {
-    font-size: 12px;
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-  }
-
   .cart-subsidy-summary-alert :deep(.v-alert__content) {
     font-size: 0.75rem;
     line-height: 1.25rem;
   }
-}
-
-.sold-out-label {
-  color: red;
-}
-
-.menu-limit-label {
-  color: rgb(var(--v-theme-primary));
-}
-
-.cart-order-menu {
-  text-align: start !important;
-  padding: 10px 12px !important;
-  vertical-align: middle;
 }
 </style>
