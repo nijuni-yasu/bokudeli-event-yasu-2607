@@ -654,15 +654,16 @@ export default {
     auto_linkage_notice:
       '同じメールアドレスのアカウントが見つかりました。{sns_name}と連携するため、本人確認をお願いします。',
     link_to_partner_site: '<a href="https://partner.shokujii.jp/" target="_blank">飲食店管理画面のログインはこちら</a>',
+    // アプリ内ブラウザの /login と /register（#2599）。文言はカート画面のダイアログ（guest_cart）にそろえる
     inapp: {
-      notice_title: 'ChromeやSafariを開いてログインしてください',
-      notice_body:
-        'このブラウザからはログインができません。このページのURLをコピーして、ChromeやSafariなどのブラウザを開いてログインしてください。',
-      copy_url: 'このページのURLをコピー',
+      email_note: 'アカウントをお持ちの方は、登録したメールアドレスを入力してください。',
+      terms_login: `<a href="${LEGAL_URLS.terms}" target="_blank" rel="noopener noreferrer">「利用規約」</a>と<a href="${LEGAL_URLS.privacy}" target="_blank" rel="noopener noreferrer">「プライバシーポリシー」</a>に同意の上、お進みください。`,
+      terms_register: `<a href="${LEGAL_URLS.terms}" target="_blank" rel="noopener noreferrer">「利用規約」</a>と<a href="${LEGAL_URLS.privacy}" target="_blank" rel="noopener noreferrer">「プライバシーポリシー」</a>に同意の上、お進みください。はじめての方は、このメールアドレスでアカウントが作成されます。`,
+      send_code: '6桁のパスコードをメールで受け取る',
+      open_in_browser: 'Google・Facebook・X を使う方は、ブラウザで開いてください。',
+      copy_url: 'URLをコピー',
       copied: 'URLをコピーしました',
       copy_failed: 'コピーに失敗しました。手動でURLを選択してコピーしてください',
-      chrome: 'Chrome',
-      safari: 'Safari',
     },
   },
   register: {

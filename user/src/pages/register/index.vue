@@ -2,11 +2,13 @@
 import ConfirmDialog from '@shokujii/base/components/ConfirmDialog.vue'
 import { useNotification } from '@shokujii/base/composable/notification'
 import { useValidators } from '@shokujii/base/composable/validators.js'
+import { isInAppBrowser } from '@shokujii/base/utils/browser'
 import { type ProviderIdType } from '@shokujii/base/utils/providerService.js'
 import GoogleIcon from '@shokujii/base/icons/google.vue'
 import FacebookIcon from '@shokujii/base/icons/facebook.vue'
 import XIcon from '@shokujii/base/icons/x'
 import AuthEntryLayout from '@/components/auth/AuthEntryLayout.vue'
+import InAppEmailEntry from '@/components/auth/InAppEmailEntry.vue'
 import { getPassCode } from '@/router/utils'
 import { getLinkRequestDialogParams, parseLoginQueryPids, runLoginPageMountAutoLinkage } from '@/utils/loginAutoLinkage'
 import { startSnsAuthEntry } from '@/utils/snsAuthEntry'
@@ -21,6 +23,8 @@ const { requiredValidator, emailValidator } = useValidators()
 const navigateAfterSnsAuth = useNavigateAfterSnsAuth()
 const { sendPassCode } = useEmailPassCode()
 
+/** アプリ内ブラウザでは SNS を使えないので、メールアドレスの入力だけを出す（#2599） */
+const isInApp = isInAppBrowser(navigator.userAgent)
 const isLoading = ref<ProviderIdType | 'custom' | null>(null)
 const isValid = ref(false)
 const email = ref('')
@@ -79,77 +83,89 @@ const handleRegister = async (providerId: ProviderIdType | 'custom', emailInput?
 
 <template>
   <auth-entry-layout mode="register">
-    <template #description>
+    <template v-if="!isInApp" #description>
       <div v-html="$t('register.please_register_below')" />
     </template>
 
-    <v-btn
-      class="mb-4"
-      size="large"
-      color="grey-900"
-      block
-      :loading="isLoading === 'google.com'"
-      :disabled="isLoading !== null && isLoading !== 'google.com'"
-      @click="handleRegister('google.com')"
-    >
-      <template #prepend>
-        <v-icon :icon="GoogleIcon" size="22" />
-      </template>
-      <div class="ml-2">
-        {{ $t('register.sns_register', { sns_name: 'Google' }) }}
-      </div>
-    </v-btn>
-    <v-btn
-      class="mb-4"
-      size="large"
-      color="grey-900"
-      block
-      :loading="isLoading === 'facebook.com'"
-      :disabled="isLoading !== null && isLoading !== 'facebook.com'"
-      @click="handleRegister('facebook.com')"
-    >
-      <template #prepend>
-        <v-icon :icon="FacebookIcon" size="22" />
-      </template>
-      <div class="ml-2">
-        {{ $t('register.sns_register', { sns_name: 'Facebook' }) }}
-      </div>
-    </v-btn>
-    <v-btn
-      class="mb-4"
-      size="large"
-      color="grey-900"
-      block
-      :loading="isLoading === 'twitter.com'"
-      :disabled="isLoading !== null && isLoading !== 'twitter.com'"
-      @click="handleRegister('twitter.com')"
-    >
-      <template #prepend>
-        <v-icon :icon="XIcon" size="22" />
-      </template>
-      <div class="ml-2">
-        {{ $t('register.sns_register', { sns_name: 'X' }) }}
-      </div>
-    </v-btn>
-    <v-divider class="my-6" color="grey-lighten-3" />
-    <v-form v-model="isValid" @submit.prevent="handleRegister('custom', email)">
-      <v-container class="mb-4 pa-0">
-        <label class="field-label" style="font-size: 12px; font-weight: bold">{{ $t('register.email') }}</label>
-        <v-text-field placeholder="example@example.com" v-model="email" :rules="[requiredValidator, emailValidator]" />
-      </v-container>
-
+    <in-app-email-entry
+      v-if="isInApp"
+      mode="register"
+      :loading="isLoading === 'custom'"
+      @submit="(emailInput) => handleRegister('custom', emailInput)"
+    />
+    <template v-else>
       <v-btn
         class="mb-4"
         size="large"
         color="grey-900"
         block
-        :loading="isLoading === 'custom'"
-        :disabled="!isValid || (isLoading !== null && isLoading !== 'custom')"
-        type="submit"
+        :loading="isLoading === 'google.com'"
+        :disabled="isLoading !== null && isLoading !== 'google.com'"
+        @click="handleRegister('google.com')"
       >
-        {{ $t('register.continue_email') }}
+        <template #prepend>
+          <v-icon :icon="GoogleIcon" size="22" />
+        </template>
+        <div class="ml-2">
+          {{ $t('register.sns_register', { sns_name: 'Google' }) }}
+        </div>
       </v-btn>
-    </v-form>
+      <v-btn
+        class="mb-4"
+        size="large"
+        color="grey-900"
+        block
+        :loading="isLoading === 'facebook.com'"
+        :disabled="isLoading !== null && isLoading !== 'facebook.com'"
+        @click="handleRegister('facebook.com')"
+      >
+        <template #prepend>
+          <v-icon :icon="FacebookIcon" size="22" />
+        </template>
+        <div class="ml-2">
+          {{ $t('register.sns_register', { sns_name: 'Facebook' }) }}
+        </div>
+      </v-btn>
+      <v-btn
+        class="mb-4"
+        size="large"
+        color="grey-900"
+        block
+        :loading="isLoading === 'twitter.com'"
+        :disabled="isLoading !== null && isLoading !== 'twitter.com'"
+        @click="handleRegister('twitter.com')"
+      >
+        <template #prepend>
+          <v-icon :icon="XIcon" size="22" />
+        </template>
+        <div class="ml-2">
+          {{ $t('register.sns_register', { sns_name: 'X' }) }}
+        </div>
+      </v-btn>
+      <v-divider class="my-6" color="grey-lighten-3" />
+      <v-form v-model="isValid" @submit.prevent="handleRegister('custom', email)">
+        <v-container class="mb-4 pa-0">
+          <label class="field-label" style="font-size: 12px; font-weight: bold">{{ $t('register.email') }}</label>
+          <v-text-field
+            placeholder="example@example.com"
+            v-model="email"
+            :rules="[requiredValidator, emailValidator]"
+          />
+        </v-container>
+
+        <v-btn
+          class="mb-4"
+          size="large"
+          color="grey-900"
+          block
+          :loading="isLoading === 'custom'"
+          :disabled="!isValid || (isLoading !== null && isLoading !== 'custom')"
+          type="submit"
+        >
+          {{ $t('register.continue_email') }}
+        </v-btn>
+      </v-form>
+    </template>
   </auth-entry-layout>
   <confirm-dialog
     v-if="linkRequestDialogParams !== null"
