@@ -91,7 +91,6 @@ const createEvent = () => {
               <v-btn color="primary" size="large" :prepend-icon="mdiCalendarPlus" @click="createEvent">
                 {{ $t('shop_page.create_event') }}
               </v-btn>
-              <p class="text-body-2 text-medium-emphasis mt-2">{{ $t('shop_page.create_event_hint') }}</p>
             </div>
           </v-card-text>
         </v-card>

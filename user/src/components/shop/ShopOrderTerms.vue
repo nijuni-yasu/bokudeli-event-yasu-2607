@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { mdiOpenInNew, mdiStorefrontOutline } from '@mdi/js'
+import { mdiOpenInNew, mdiReceiptTextOutline, mdiStorefrontOutline } from '@mdi/js'
 import type { ShopDeadlineRule, ShopDeliveryRange } from '@shokujii/common/utils/shopProfile.js'
 
 /**
  * 店舗ページの配達・注文の条件（#963）。配達エリアと注文期限は大きな数字で、距離別の注文の目安は距離のものさしで見せる。
- * 配達エリアの起点になるお店の住所と、インボイス対応の有無（気にする人だけ分かる控えめな表示）も置く。
+ * 配達エリアの起点になるお店の住所と、インボイス対応の有無も、アイコン付きの同じ行の形で置く。
  */
 const props = defineProps<{
   /** 距離の近い順。最後の range が配達エリアの上限 */
@@ -83,8 +83,8 @@ const mapUrl = computed(() => `https://www.google.com/maps/search/?api=1&query=$
       </div>
     </div>
 
-    <div v-if="address !== ''" class="order-terms__section order-terms__address">
-      <v-icon :icon="mdiStorefrontOutline" size="18" class="order-terms__address-icon" />
+    <div v-if="address !== ''" class="order-terms__section order-terms__info-row order-terms__address">
+      <v-icon :icon="mdiStorefrontOutline" size="18" class="order-terms__info-icon" />
       <div>
         <div class="text-body-2">{{ address }}</div>
         <a :href="mapUrl" target="_blank" rel="noopener noreferrer" class="order-terms__map-link">
@@ -94,9 +94,12 @@ const mapUrl = computed(() => `https://www.google.com/maps/search/?api=1&query=$
       </div>
     </div>
 
-    <p class="order-terms__invoice">
-      {{ $t('shop_page.invoice') }}：{{ hasInvoice ? $t('shop_page.invoice_yes') : $t('shop_page.invoice_no') }}
-    </p>
+    <div class="order-terms__info-row">
+      <v-icon :icon="mdiReceiptTextOutline" size="18" class="order-terms__info-icon" />
+      <div class="text-body-2">
+        {{ $t('shop_page.invoice') }}：{{ hasInvoice ? $t('shop_page.invoice_yes') : $t('shop_page.invoice_no') }}
+      </div>
+    </div>
   </div>
 </template>
 
@@ -212,15 +215,19 @@ const mapUrl = computed(() => `https://www.google.com/maps/search/?api=1&query=$
   margin-inline-start: auto;
 }
 
-.order-terms__address {
+/* 住所とインボイスは、アイコン + 文字の同じ形の行にそろえる */
+.order-terms__info-row {
   display: flex;
   align-items: flex-start;
-  border-block-start: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   gap: 10px;
+}
+
+.order-terms__address {
+  border-block-start: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   padding-block-start: 16px;
 }
 
-.order-terms__address-icon {
+.order-terms__info-icon {
   color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
   margin-block-start: 2px;
 }
@@ -232,13 +239,6 @@ const mapUrl = computed(() => `https://www.google.com/maps/search/?api=1&query=$
   font-size: 0.75rem;
   gap: 2px;
   text-decoration: none;
-}
-
-/* インボイスは気にする人だけ分かればよいので、末尾に小さく薄く置く */
-.order-terms__invoice {
-  color: rgba(var(--v-theme-on-surface), var(--v-disabled-opacity));
-  font-size: 0.75rem;
-  margin-block: auto 0;
 }
 
 @keyframes order-terms-rise {

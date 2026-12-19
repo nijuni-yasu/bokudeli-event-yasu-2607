@@ -7,6 +7,7 @@ import { reportClientError } from '@shokujii/base/utils/reportClientError.js'
 import ShopListCard from '@shokujii/base/components/shop/ShopListCard.vue'
 import { getPublicShopList } from '@shokujii/common/utils/partnerShopDeliverable.js'
 
+const { t: $t } = useI18n()
 const { postalCodeValidator } = useValidators()
 
 // イベント編集の店舗選択と同じく全店舗を読み、承認済み・営業中かどうかは getPublicShopList で絞る
@@ -44,6 +45,12 @@ watch(postalcode, async (value) => {
 })
 
 const shops = computed(() => getPublicShopList(location.value, shopListStore.shops))
+
+/** 郵便番号で場所が見つかったらその住所を、それ以外は入力の案内を欄の下に出す */
+const postalcodeHint = computed(() => {
+  const address = location.value?.address ?? ''
+  return address !== '' ? address : $t('shoplist.postalcode_hint')
+})
 </script>
 
 <template>
@@ -58,7 +65,7 @@ const shops = computed(() => getPublicShopList(location.value, shopListStore.sho
       <v-text-field
         v-model.trim="postalcode"
         :label="$t('shoplist.postalcode_label')"
-        :hint="$t('shoplist.postalcode_hint')"
+        :hint="postalcodeHint"
         :rules="[postalCodeValidator]"
         persistent-hint
         clearable
